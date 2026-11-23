@@ -15,6 +15,7 @@ import {
     findTagAttributeData,
     getDirectiveDocumentation
 } from "../data/element"
+import { markdownCodeBlockStartRE } from "../regular"
 import { PositionFlag, util } from "qingkuai/compiler"
 import { MarkupKind } from "vscode-languageserver-types"
 import { eventModifiers } from "../data/event-modifier"
@@ -39,7 +40,12 @@ export async function doHover(
     }
 
     if (cr.isPositionFlagSetAtIndex(PositionFlag.InScript, offset)) {
+        const isContextIdentifier = cr.isPositionFlagSetAtIndex(
+            PositionFlag.ContextIdentifier,
+            offset
+        )
         const tsHoverTip = await getScriptHover!(cr.filePath, cr.getInterIndex(offset))
+
         if (!tsHoverTip) {
             return null
         }
@@ -49,10 +55,13 @@ export async function doHover(
         if (isIndexesInvalid(sourceStart, sourceEnd)) {
             return null
         }
+
         return {
             contents: {
                 kind: "markdown",
-                value: tsHoverTip.content
+                value: isContextIdentifier
+                    ? prefixReadonlyBinding(tsHoverTip.content)
+                    : tsHoverTip.content
             },
             range: cr.getVscodeRange(sourceStart, sourceEnd)
         }
@@ -246,4 +255,8 @@ export async function doHover(
         }
     }
     return null
+}
+
+function prefixReadonlyBinding(content: string) {
+    return content.replace(markdownCodeBlockStartRE, match => `${match}(readonly binding) `)
 }
