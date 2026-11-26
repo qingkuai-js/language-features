@@ -26,6 +26,7 @@ export class QingkuaiFileInfo {
     public qingkuaiPackagePath = ""
     public defaultExportTypeStr = ""
     public lsDiagnostics: LSDiagnostic[] = []
+    public erasedExportNames = new Set<string>()
     public attributes: ComponentAttributeItem[] = []
 
     private nextAdjustSourceIndex = -1

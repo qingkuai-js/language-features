@@ -1,0 +1,5 @@
+<lang-ts>
+    const value = 1
+    export { value as }
+</lang-ts>
+<div>{value}</div>

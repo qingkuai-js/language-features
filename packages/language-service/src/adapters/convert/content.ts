@@ -19,11 +19,11 @@ import {
     MetaOrMemberNonObjectTs
 } from "../../messages/error"
 import { setState, ts as stateTs } from "../state"
-import { isInTopScope, walkTsNode } from "../ts-ast"
 import { MetaOrMemberNonObjectJs } from "../../messages/warn"
 import { isUndefined } from "../../../../../shared-util/assert"
 import { traverseObject } from "../../../../../shared-util/sundry"
 import { META_TYPE_ID, META_MEMBER_IDS, LSU_AND_DOT } from "../../constants"
+import { isInTopScope, walkTsNode, isComponentFuncReturns } from "../ts-ast"
 import { constants as qingkuaiConstants, util as qingkuaiUtil } from "qingkuai/compiler"
 
 export function confirmTypesForCompileResultWithAdapter(
@@ -85,6 +85,7 @@ export function confirmTypesForCompileResult(
     fileInfo.typesConfirmed = true
 
     const slotNames: ExtractedSlotName[] = []
+    const typeExportRanges: Pair<number>[] = []
     const extractedSlotContexts: ExtractedSlotContext[][] = []
     const [LSC, LSU] = [qingkuaiConstants.LSC, qingkuaiConstants.LSC.UTIL]
 
@@ -222,45 +223,6 @@ export function confirmTypesForCompileResult(
             }
         }
 
-        // 组件导出规则：嵌入脚本不允许导出类型（类型/契约放外部 .ts），3005。
-        // export 声明必为 sourceFile 直接子节点；需判 node.parent 存在（sourceFile 自身 parent 为 undefined）。
-        if (node.parent && ts.isSourceFile(node.parent)) {
-            if (ts.isExportDeclaration(node) && node.exportClause) {
-                if (ts.isNamespaceExport(node.exportClause)) {
-                    return
-                }
-                for (const element of node.exportClause.elements) {
-                    if (element.isTypeOnly) {
-                        fileInfo.pushDiagnostic(
-                            element.getStart(),
-                            element.getEnd(),
-                            TypeExportNotAllowed(element.name.text)
-                        )
-                        continue
-                    }
-                    const exportSymbol = typeChecker.getSymbolAtLocation(element.name)
-                    const aliasedExport = exportSymbol && typeChecker.getAliasedSymbol(exportSymbol)
-                    if (aliasedExport && !(aliasedExport.flags & ts.SymbolFlags.Value)) {
-                        fileInfo.pushDiagnostic(
-                            element.getStart(),
-                            element.getEnd(),
-                            TypeExportNotAllowed(element.name.text)
-                        )
-                    }
-                }
-            } else if (
-                ts.canHaveModifiers(node) &&
-                node.modifiers?.some(modifier => modifier.kind === ts.SyntaxKind.ExportKeyword) &&
-                (ts.isTypeAliasDeclaration(node) || ts.isInterfaceDeclaration(node))
-            ) {
-                fileInfo.pushDiagnostic(
-                    node.name.getStart(),
-                    node.name.getEnd(),
-                    TypeExportNotAllowed(node.name.text)
-                )
-            }
-        }
-
         // 提取插槽类型信息
         if (
             ts.isCallExpression(node) &&
@@ -302,7 +264,68 @@ export function confirmTypesForCompileResult(
                 )
             })
         }
+
+        // 组件只能导出值，记录诊断和需要擦除的类型导出范围
+        const exportProperty = getExportPropertyInfo(ts, node)
+        if (
+            exportProperty &&
+            ts.isReturnStatement(node.parent.parent) &&
+            isComponentFuncReturns(node.parent)
+        ) {
+            let exportSymbol: TS.Symbol | undefined
+            const nameNode = exportProperty.nameNode
+            const localName = exportProperty.valueNode.text
+            if (ts.isShorthandPropertyAssignment(node)) {
+                exportSymbol = typeChecker.getShorthandAssignmentValueSymbol(node)
+            } else {
+                exportSymbol = typeChecker.getSymbolAtLocation(exportProperty.valueNode)
+            }
+
+            // 值为类型时没有值语义符号，在作用于中查找同名符号
+            if (!exportSymbol) {
+                const scopeSymbols = typeChecker.getSymbolsInScope(
+                    node,
+                    ts.SymbolFlags.Value |
+                        ts.SymbolFlags.Type |
+                        ts.SymbolFlags.Alias |
+                        ts.SymbolFlags.Namespace
+                )
+                exportSymbol = scopeSymbols.find(s => s.name === localName)
+            }
+            if (exportSymbol && exportSymbol.flags & ts.SymbolFlags.Alias) {
+                exportSymbol = typeChecker.getAliasedSymbol(exportSymbol)
+            }
+
+            if (exportSymbol && !(exportSymbol.flags & ts.SymbolFlags.Value)) {
+                const exportedName = ts.isStringLiteral(nameNode)
+                    ? nameNode.text
+                    : nameNode.getText()
+                fileInfo.pushDiagnostic(
+                    fileInfo.getSourceIndex(nameNode.getStart()),
+                    fileInfo.getSourceIndex(nameNode.getEnd()),
+                    TypeExportNotAllowed(exportedName),
+                    true
+                )
+                fileInfo.erasedExportNames.add(localName)
+
+                // 连同属性后的逗号一起置空；内容长度不变，索引映射无需调整
+                let end = node.getEnd()
+                if (fileInfo.code[end] === ",") {
+                    end++
+                }
+                typeExportRanges.push([node.getStart(), end])
+            }
+        }
     })
+
+    // 擦除类型导出（用空格占位，保持内容长度不变，索引映射无需调整）
+    if (typeExportRanges.length) {
+        let code = fileInfo.code
+        for (const [start, end] of typeExportRanges) {
+            code = code.slice(0, start) + " ".repeat(end - start) + code.slice(end)
+        }
+        updateContent((fileInfo.code = code))
+    }
 
     // 检查 Meta 及其成员类型是否符合约束
     if (metaType) {
@@ -568,6 +591,22 @@ export class FileEdit {
         this.index = -1
         this.items = []
     }
+}
+
+function getExportPropertyInfo(ts: typeof TS, node: TS.Node) {
+    if (ts.isShorthandPropertyAssignment(node)) {
+        return {
+            nameNode: node.name,
+            valueNode: node.name
+        }
+    }
+    if (ts.isPropertyAssignment(node) && ts.isIdentifier(node.initializer)) {
+        return {
+            nameNode: node.name,
+            valueNode: node.initializer
+        }
+    }
+    return undefined
 }
 
 function isMayBeEventType(type: TS.Type): boolean {

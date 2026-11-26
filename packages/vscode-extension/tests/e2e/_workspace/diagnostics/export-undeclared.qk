@@ -1,0 +1,4 @@
+<lang-ts>
+    export { missingValue }
+</lang-ts>
+<div>export undeclared</div>

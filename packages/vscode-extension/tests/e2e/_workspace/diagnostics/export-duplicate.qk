@@ -1,0 +1,6 @@
+<lang-ts>
+    const a = 1
+    const b = 2
+    export { a as dup, b as dup }
+</lang-ts>
+<div>duplicate export</div>

@@ -1,0 +1,5 @@
+<lang-ts>
+    interface Item { id: number }
+    export { Item }
+</lang-ts>
+<div>export type</div>
