@@ -29,10 +29,6 @@ export function getAndConvertReferences(
     const data = languageService.findReferences(filePath, params.pos)
     data?.forEach(item => {
         item.references.forEach(reference => {
-            if (reference.isDefinition) {
-                return
-            }
-
             const referenceLocationConvertor = adapter.service.createLocationConvertor(
                 reference.fileName
             )
@@ -40,6 +36,7 @@ export function getAndConvertReferences(
                 range: referenceLocationConvertor.languageServerRange.fromSourceTextSpan(
                     reference.textSpan
                 ),
+                isDefinition: reference.isDefinition,
                 fileName: adapter.getNormalizedPath(reference.fileName)
             })
         })

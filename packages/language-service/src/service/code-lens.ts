@@ -62,7 +62,15 @@ export async function getCodeLens(
 
     if (cr.config?.extensionConfig.additionalCodeLens.includes("slot")) {
         for (const name of cr.slotNames) {
-            for (const slotNode of cr.getSlotTemplateNodes(name)) {
+            const slotNodes = cr.getSlotTemplateNodes(name)
+            const firstNodeContext = cr.getTemplateNodeContext(slotNodes[0])
+            const firstNameAttribute = firstNodeContext.attributesMap.name
+            const interIndex = cr.getInterIndex(
+                firstNameAttribute
+                    ? firstNameAttribute.name.loc.start.index + 1
+                    : slotNodes[0].loc.start.index + 1
+            )
+            for (const slotNode of slotNodes) {
                 let range: Range
                 const nodeContext = cr.getTemplateNodeContext(slotNode)
                 if (!nodeContext.attributesMap.name) {
@@ -79,7 +87,7 @@ export async function getCodeLens(
                         type: "assignment",
                         fileName: cr.filePath,
                         position: range.start,
-                        interIndex: cr.getInterIndex(cr.document.offsetAt(range.start))
+                        interIndex
                     } satisfies CodeLensData
                 })
             }
@@ -103,6 +111,10 @@ export async function resolveCodeLens(
     )
 
     findResult?.forEach(item => {
+        // 声明位置不参与引用/赋值计数
+        if (item.isDefinition) {
+            return
+        }
         // 过滤掉与当前位置相同的项目
         if (
             item.fileName !== data.fileName ||

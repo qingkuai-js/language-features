@@ -188,7 +188,11 @@ export async function findDefinitions(
         }
         for (const fileName of targetFiles) {
             const targetCr = await getCompileResult(fileName)
-            for (const node of targetCr.getSlotTemplateNodes(slotName)) {
+            const nodes = targetCr.getSlotTemplateNodes(slotName)
+            if (nodes.length < 2) {
+                continue
+            }
+            for (const node of nodes) {
                 const nameAttribute = targetCr.getTemplateNodeContext(node).attributesMap.name
                 const targetSelectionRange = nameAttribute
                     ? targetCr.getVscodeRange(nameAttribute.loc)

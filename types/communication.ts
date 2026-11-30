@@ -105,6 +105,7 @@ export interface ResolveCompletionParams {
 export interface FindReferenceResultItem {
     fileName: string
     range: Range
+    isDefinition?: boolean
 }
 
 export interface FindDefinitionsResultItem {

@@ -119,7 +119,11 @@ describe("navigation/slot-attrs", function () {
         const parentLine = `${fileNameOf(sameParent)}:${lineOf(sameParent, "ctx.value")}`
         nodeAssert.deepStrictEqual(
             await referencesAt(sameChild, "!value", 1, -5),
-            [`${fileNameOf(sameChild)}:${lineOf(sameChild, "!value", 2)}`, parentLine].sort()
+            [
+                `${fileNameOf(sameChild)}:${lineOf(sameChild, "!value", 1)}`,
+                `${fileNameOf(sameChild)}:${lineOf(sameChild, "!value", 2)}`,
+                parentLine
+            ].sort()
         )
     })
 
@@ -137,27 +141,49 @@ describe("navigation/slot-attrs", function () {
         const parentLine = `${fileNameOf(parentA)}:${lineOf(parentA, "slotCtx.title")}`
         nodeAssert.deepStrictEqual(
             await referencesAt(child, "!title", 1, -5),
-            [parentLine, `${fileNameOf(parentB)}:${lineOf(parentB, "otherCtx.title")}`].sort()
+            [
+                `${fileNameOf(child)}:${lineOf(child, "!title")}`,
+                parentLine,
+                `${fileNameOf(parentB)}:${lineOf(parentB, "otherCtx.title")}`
+            ].sort()
         )
-        nodeAssert.deepStrictEqual(await referencesAt(child, "!count", 1, -5), [parentLine])
-        nodeAssert.deepStrictEqual(await referencesAt(child, "!active", 1, -6), [parentLine])
+        nodeAssert.deepStrictEqual(
+            await referencesAt(child, "!count", 1, -5),
+            [`${fileNameOf(child)}:${lineOf(child, "!count")}`, parentLine].sort()
+        )
+        nodeAssert.deepStrictEqual(
+            await referencesAt(child, "!active", 1, -6),
+            [`${fileNameOf(child)}:${lineOf(child, "!active")}`, parentLine].sort()
+        )
     })
 
     it("references: child static slot attribute → parent usage", async function () {
-        nodeAssert.deepStrictEqual(await referencesAt(child, 'kind="box"', 1, -9), [
-            `${fileNameOf(parentA)}:${lineOf(parentA, "slotCtx.title")}`
-        ])
+        nodeAssert.deepStrictEqual(
+            await referencesAt(child, 'kind="box"', 1, -9),
+            [
+                `${fileNameOf(child)}:${lineOf(child, 'kind="box"')}`,
+                `${fileNameOf(parentA)}:${lineOf(parentA, "slotCtx.title")}`
+            ].sort()
+        )
     })
 
     it("references: exclusive-branch slot attribute → sibling outlet + parent usage", async function () {
         const parentLine = `${fileNameOf(branchParent)}:${lineOf(branchParent, "ctx.value")}`
         nodeAssert.deepStrictEqual(
             await referencesAt(branchChild, "!value", 1, -5),
-            [`${fileNameOf(branchChild)}:${lineOf(branchChild, "!value", 2)}`, parentLine].sort()
+            [
+                `${fileNameOf(branchChild)}:${lineOf(branchChild, "!value", 1)}`,
+                `${fileNameOf(branchChild)}:${lineOf(branchChild, "!value", 2)}`,
+                parentLine
+            ].sort()
         )
         nodeAssert.deepStrictEqual(
             await referencesAt(branchChild, "!value", 2, -5),
-            [`${fileNameOf(branchChild)}:${lineOf(branchChild, "!value", 1)}`, parentLine].sort()
+            [
+                `${fileNameOf(branchChild)}:${lineOf(branchChild, "!value", 1)}`,
+                `${fileNameOf(branchChild)}:${lineOf(branchChild, "!value", 2)}`,
+                parentLine
+            ].sort()
         )
     })
 
@@ -203,6 +229,7 @@ describe("navigation/slot-attrs", function () {
             await referencesAt(parentA, '"main"', 1, -5),
             [
                 `${fileNameOf(child)}:${lineOf(child, 'name="main"')}`,
+                `${fileNameOf(parentA)}:${lineOf(parentA, "#slot")}`,
                 `${fileNameOf(parentB)}:${lineOf(parentB, "#slot")}`
             ].sort()
         )
@@ -217,9 +244,11 @@ describe("navigation/slot-attrs", function () {
             `${fileNameOf(plainChild)}:${firstOutletLine}`,
             `${fileNameOf(plainChild)}:${secondOutletLine}`
         ])
-        nodeAssert.deepStrictEqual(await referencesAt(plainParent, '"default"', 1, -8), [
-            `${fileNameOf(plainChild)}:${firstOutletLine}`
-        ])
+        // #slot 侧不再补充同名出口，只能拿到 TS 引用结果里的第一个出口和当前使用处
+        nodeAssert.deepStrictEqual(
+            await referencesAt(plainParent, '"default"', 1, -8),
+            [`${fileNameOf(plainChild)}:${firstOutletLine}`, parentLine].sort()
+        )
         nodeAssert.deepStrictEqual(await referencesAt(plainChild, "<slot", 1, -1), [
             `${fileNameOf(plainChild)}:${firstOutletLine}`,
             `${fileNameOf(plainChild)}:${secondOutletLine}`,

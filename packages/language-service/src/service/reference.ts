@@ -29,12 +29,21 @@ export async function findReferences(
             findTagNameRanges(surroundingNode, offset).start
         ) {
             slotName = nameAttribute?.value.raw ?? "default"
-            const firstNode = cr.getSlotTemplateNodes(slotName)[0] ?? surroundingNode
+            const outletNodes = cr.getSlotTemplateNodes(slotName)
+            const firstNode = outletNodes[0] ?? surroundingNode
             const firstNodeContext = cr.getTemplateNodeContext(firstNode)
             offset = firstNodeContext.attributesMap.name
                 ? firstNodeContext.attributesMap.name.loc.start.index
                 : firstNode.loc.start.index + 1
-            extraLocations.push(...getSlotOutletLocations(cr, slotName))
+            for (const node of outletNodes.slice(1)) {
+                const outletNameAttribute = cr.getTemplateNodeContext(node).attributesMap.name
+                extraLocations.push({
+                    uri: cr.document.uri,
+                    range: outletNameAttribute
+                        ? cr.getVscodeRange(outletNameAttribute.loc)
+                        : cr.getVscodeRange(node.loc.start.index + 1, node.loc.start.index + 5)
+                } satisfies Location)
+            }
         }
     } else if (surroundingNode?.isEmbedded && /[jt]s$/.test(surroundingNode.tag)) {
         const tagNameRanges = findTagNameRanges(surroundingNode, offset)
@@ -60,56 +69,5 @@ export async function findReferences(
     if ((references.push(...extraLocations), !references.length)) {
         return null
     }
-
-    // 同名出口既可能来自虚拟位置的源映射，也可能来自补充位置；两者的范围可能相差首尾字符，因此单行范围按区间重叠去重
-    const isSameLocation = (a: Location, b: Location) => {
-        if (a.uri !== b.uri) {
-            return false
-        }
-        const [aStart, aEnd, bStart, bEnd] = [
-            a.range.start,
-            a.range.end,
-            b.range.start,
-            b.range.end
-        ]
-
-        if (aStart.line === aEnd.line && bStart.line === bEnd.line) {
-            return (
-                aStart.line === bStart.line &&
-                aStart.character < bEnd.character &&
-                bStart.character < aEnd.character
-            )
-        }
-        return (
-            aStart.line === bStart.line &&
-            aStart.character === bStart.character &&
-            aEnd.line === bEnd.line &&
-            aEnd.character === bEnd.character
-        )
-    }
-
-    const uniqueReferences: Location[] = []
-    for (const item of references) {
-        if (
-            !uniqueReferences.some(existing => {
-                return isSameLocation(existing, item)
-            })
-        ) {
-            uniqueReferences.push(item)
-        }
-    }
-    return uniqueReferences
-}
-
-// 同名插槽可能分布在互斥分支中，而 slots 类型键只能映射到其中一个出口，因此把这些出口显式补充到引用结果中
-function getSlotOutletLocations(cr: CompileResult, name: string): Location[] {
-    return cr.getSlotTemplateNodes(name).map(node => {
-        const nameAttribute = cr.getTemplateNodeContext(node).attributesMap.name
-        return {
-            uri: cr.document.uri,
-            range: nameAttribute
-                ? cr.getVscodeRange(nameAttribute.loc)
-                : cr.getVscodeRange(node.loc.start.index + 1, node.loc.start.index + 5)
-        } satisfies Location
-    })
+    return references
 }
