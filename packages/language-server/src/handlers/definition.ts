@@ -7,7 +7,6 @@ import type { CompileResult } from "../../../../types/common"
 import type { DefinitionHandler, TypeDefinitionHandler } from "../types/handlers"
 
 import { resolveFilePath } from "./file"
-import { getComponentInfos } from "../client"
 import { TP_HANDLERS } from "../../../../shared-util/constant"
 import { getCompileResult, getCompileResultByPath } from "../compile"
 import { tpic, documents, limitedScriptLanguageFeatures } from "../state"
@@ -27,8 +26,7 @@ export const findDefinitions: DefinitionHandler = async ({ textDocument, positio
         offset,
         resolveFilePath,
         findScriptBlockDefinitions,
-        getCompileResultByPath,
-        getComponentInfos
+        getCompileResultByPath
     )
 }
 

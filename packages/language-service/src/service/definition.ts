@@ -1,7 +1,6 @@
 import type {
     ResolveFilePathFunc,
     GetCompileResultFunc,
-    GetComponentInfosFunc,
     FindScriptDefinitionsFunc,
     FindScriptTypeDefinitionsFunc
 } from "../types/service"
@@ -21,8 +20,7 @@ export async function findDefinitions(
     offset: number,
     resolveFilePath: ResolveFilePathFunc,
     findScriptDefinitions: FindScriptDefinitionsFunc,
-    getCompileResult?: GetCompileResultFunc,
-    getComponentInfos?: GetComponentInfosFunc
+    getCompileResult?: GetCompileResultFunc
 ) {
     if (cr.isPositionFlagSetAtIndex(PositionFlag.InStyle, offset)) {
         const cssRet = excuteCssCommonHandler("findDefinition", cr, offset)
