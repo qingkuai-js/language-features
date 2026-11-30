@@ -62,26 +62,27 @@ export async function getCodeLens(
 
     if (cr.config?.extensionConfig.additionalCodeLens.includes("slot")) {
         for (const name of cr.slotNames) {
-            let range: Range
-            const slotNode = cr.getSlotTemplateNode(name)!
-            const slotNodeContext = cr.getTemplateNodeContext(slotNode)
-            if (!slotNodeContext.attributesMap.name) {
-                range = cr.getVscodeRange(
-                    slotNode.loc.start.index + 1,
-                    slotNode.loc.start.index + 5
-                )
-            } else {
-                range = cr.getVscodeRange(slotNodeContext.attributesMap.name.loc)
+            for (const slotNode of cr.getSlotTemplateNodes(name)) {
+                let range: Range
+                const nodeContext = cr.getTemplateNodeContext(slotNode)
+                if (!nodeContext.attributesMap.name) {
+                    range = cr.getVscodeRange(
+                        slotNode.loc.start.index + 1,
+                        slotNode.loc.start.index + 5
+                    )
+                } else {
+                    range = cr.getVscodeRange(nodeContext.attributesMap.name.loc)
+                }
+                codeLenses.push({
+                    range,
+                    data: {
+                        type: "assignment",
+                        fileName: cr.filePath,
+                        position: range.start,
+                        interIndex: cr.getInterIndex(cr.document.offsetAt(range.start))
+                    } satisfies CodeLensData
+                })
             }
-            codeLenses.push({
-                range,
-                data: {
-                    type: "assignment",
-                    fileName: cr.filePath,
-                    position: range.start,
-                    interIndex: cr.getInterIndex(cr.document.offsetAt(range.start))
-                } satisfies CodeLensData
-            })
         }
     }
 

@@ -116,8 +116,10 @@ export class QingkuaiFileInfo {
             for (let i = 0; i < contentLength; i++) {
                 newItos.push(Math.min(sourceStart + i, sourceEnd - 1))
             }
-            for (let i = 0; i < Math.min(contentLength, sourceEnd - sourceStart); i++) {
-                this.stoi[sourceStart + i] = Math.min(interStart + i, interEnd - 1)
+            if (contentLength) {
+                for (let i = 0; i < sourceEnd - sourceStart; i++) {
+                    this.stoi[sourceStart + i] = Math.min(interStart + i, interEnd - 1)
+                }
             }
         }
         for (let i = editStartIndex; i < this.itos.length; i++) {

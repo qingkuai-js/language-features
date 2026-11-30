@@ -15,3 +15,11 @@ export function isPositionEqual(qk: ASTPosition, ls: Position) {
 export function stringifyRange(range: Range) {
     return `${stringifyPosition(range.start)}-${stringifyPosition(range.end)}`
 }
+
+// 判断两个范围是否重叠
+export function isRangeOverlapped(a: Range, b: Range) {
+    const comparePosition = (a: Position, b: Position) => {
+        return a.line - b.line || a.character - b.character
+    }
+    return comparePosition(a.start, b.end) < 0 && comparePosition(b.start, a.end) < 0
+}

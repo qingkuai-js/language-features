@@ -22,6 +22,7 @@ import { setState, ts as stateTs } from "../state"
 import { MetaOrMemberNonObjectJs } from "../../messages/warn"
 import { isUndefined } from "../../../../../shared-util/assert"
 import { traverseObject } from "../../../../../shared-util/sundry"
+import { isIndexesInvalid } from "../../../../../shared-util/qingkuai"
 import { META_TYPE_ID, META_MEMBER_IDS, LSU_AND_DOT } from "../../constants"
 import { isInTopScope, walkTsNode, isComponentFuncReturns } from "../ts-ast"
 import { constants as qingkuaiConstants, util as qingkuaiUtil } from "qingkuai/compiler"
@@ -86,7 +87,7 @@ export function confirmTypesForCompileResult(
 
     const slotNames: ExtractedSlotName[] = []
     const typeExportRanges: Pair<number>[] = []
-    const extractedSlotContexts: ExtractedSlotContext[][] = []
+    const slotContextGroups: ExtractedSlotContext[][][] = []
     const [LSC, LSU] = [qingkuaiConstants.LSC, qingkuaiConstants.LSC.UTIL]
 
     const anyValueStr = LSU + ".anyValue"
@@ -95,6 +96,33 @@ export function confirmTypesForCompileResult(
     const intrinsics = Array.from(META_MEMBER_IDS)
     const edit = new FileEdit(fileInfo, updateContent)
     const getTypeDelayIndexesSet = new Set(fileInfo.getTypeDelayIndexes)
+
+    // 源位置可能落在虚拟文件的未映射区间（itos 为 -1），
+    // 任一端点为 -1 时去除 sourceRange，避免负索引污染映射
+    //
+    // Source positions may fall in unmapped virtual-file regions
+    // (itos is -1); drop the sourceRange when either endpoint is -1
+    // to prevent negative-index pollution of the mapping
+    const toSourceRange = (node: TS.Node): [number, number] | undefined => {
+        const start = fileInfo.getSourceIndex(node.getStart())
+        const end = fileInfo.getSourceIndex(node.getEnd())
+        return isIndexesInvalid(start, end) ? undefined : [start, end]
+    }
+
+    const getOrCreateSlotIndex = (slotNameNode: TS.StringLiteral) => {
+        let slotIndex = slotNames.findIndex(item => {
+            return item.name === slotNameNode.text
+        })
+        if (slotIndex === -1) {
+            slotNames.push({
+                name: slotNameNode.text,
+                sourceRange: toSourceRange(slotNameNode)
+            })
+            slotIndex = slotNames.length - 1
+            fileInfo.slotNames.push(slotNameNode.text)
+        }
+        return slotIndex
+    }
 
     walkTsNode(sourceFile, node => {
         if (
@@ -223,46 +251,38 @@ export function confirmTypesForCompileResult(
             }
         }
 
-        // 提取插槽类型信息
+        // 插槽 outlet 的上下文：每个 outlet 一次调用，第二个参数是上下文对象字面量
         if (
             ts.isCallExpression(node) &&
             ts.isPropertyAccessExpression(node.expression) &&
             ts.isIdentifier(node.expression.name) &&
             ts.isIdentifier(node.expression.expression) &&
             getTypeDelayIndexesSet.has(node.getStart()) &&
+            ts.isStringLiteral(node.arguments[0]) &&
+            ts.isObjectLiteralExpression(node.arguments[1]) &&
             node.expression.getText() === LSC.GET_TYPE_DELAY_MARKING
         ) {
-            const slotNameNode = node.arguments[0] as TS.StringLiteral
-            const contextPropertyNode = node.arguments[1] as TS.StringLiteral
+            const group: ExtractedSlotContext[] = []
+            const slotIndex = getOrCreateSlotIndex(node.arguments[0])
+            for (const property of node.arguments[1].properties) {
+                if (!ts.isPropertyAssignment(property)) {
+                    continue
+                }
 
-            // 源位置可能落在虚拟文件的未映射区间（itos 为 -1），
-            // 任一端点为 -1 时去除 sourceRange，避免负索引污染映射
-            //
-            // Source positions may fall in unmapped virtual-file regions
-            // (itos is -1); drop the sourceRange when either endpoint is -1
-            // to prevent negative-index pollution of the mapping
-            const toSourceRange = (node: TS.Node): [number, number] | undefined => {
-                const start = fileInfo.getSourceIndex(node.getStart())
-                const end = fileInfo.getSourceIndex(node.getEnd())
-                return start === -1 || end === -1 ? undefined : [start, end]
-            }
-
-            if (slotNameNode.text !== slotNames[slotNames.length - 1]?.name) {
-                slotNames.push({
-                    name: slotNameNode.text,
-                    sourceRange: toSourceRange(slotNameNode)
+                const propertyNameNode = property.name
+                group.push({
+                    property: {
+                        name: ts.isStringLiteral(propertyNameNode)
+                            ? propertyNameNode.text
+                            : propertyNameNode.getText(),
+                        sourceRange: toSourceRange(propertyNameNode)
+                    },
+                    valueType: typeChecker.typeToString(
+                        typeChecker.getTypeAtLocation(property.initializer)
+                    )
                 })
-                fileInfo.slotNames.push(slotNameNode.text)
             }
-            ;(extractedSlotContexts[slotNames.length - 1] ??= []).push({
-                property: {
-                    name: contextPropertyNode.text,
-                    sourceRange: toSourceRange(contextPropertyNode)
-                },
-                valueType: typeChecker.typeToString(
-                    typeChecker.getTypeAtLocation(node.arguments[2])
-                )
-            })
+            ;(slotContextGroups[slotIndex] ??= []).push(group)
         }
 
         // 组件只能导出值，记录诊断和需要擦除的类型导出范围
@@ -457,7 +477,6 @@ export function confirmTypesForCompileResult(
         edit.setEditIndex(posOfSecondLineStart)
         edit.push(getIntrinsicDeclrations())
         edit.flush()
-
         if (metaTypeParametersText) {
             edit.setEditIndex(componentFuncNode.initializer!.getStart())
             edit.push(metaTypeParametersText)
@@ -468,7 +487,6 @@ export function confirmTypesForCompileResult(
             edit.push(`<${metaTypeParametersText}>`)
             edit.flush()
         }
-
         edit.setEditIndex(componentFuncNode.initializer!.getStart() + 5)
         edit.push(
             intrinsics.reduce((ret, cur, index) => {
@@ -493,16 +511,18 @@ export function confirmTypesForCompileResult(
         edit.push(`${LSU_AND_DOT}EmptyObject`)
     } else {
         edit.push("{ ")
-
         for (let i = 0; i < slotNames.length; i++) {
             edit.push(qingkuaiUtil.toPropertyKey(slotNames[i].name), slotNames[i].sourceRange)
-            edit.push(": (context: { ")
-
-            for (const { property, valueType } of extractedSlotContexts[i]) {
-                edit.push(qingkuaiUtil.toPropertyKey(property.name), property.sourceRange)
-                edit.push(`: ${valueType};`)
+            const groups = slotContextGroups[i]?.length ? slotContextGroups[i] : [[]]
+            for (let g = 0; g < groups.length; g++) {
+                edit.push(g === 0 ? ": (context: { " : " | { ")
+                for (const { property, valueType } of groups[g]) {
+                    edit.push(qingkuaiUtil.toPropertyKey(property.name), property.sourceRange)
+                    edit.push(`: ${valueType}; `)
+                }
+                edit.push("}")
             }
-            edit.push("}) => void;")
+            edit.push(") => void;")
         }
         edit.push(" }")
     }

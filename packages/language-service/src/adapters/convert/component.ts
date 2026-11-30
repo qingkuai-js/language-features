@@ -81,10 +81,10 @@ export function getComponentInfos(adapter: TypescriptAdapter, filePath: TsNormal
                 relativePath = relativePath.slice(0, -adapter.path.ext(relativePath).length)
             }
             componentInfos.push({
+                name,
                 imported: false,
                 relativePath: relativePath,
                 absolutePath: targetFilePath,
-                name,
                 slotNames: targetFileInfo.slotNames,
                 attributes: targetFileInfo.attributes,
                 type: targetFileInfo.defaultExportTypeStr

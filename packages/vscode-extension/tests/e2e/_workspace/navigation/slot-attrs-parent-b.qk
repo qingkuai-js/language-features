@@ -1,0 +1,7 @@
+<lang-js>
+    import SlotAttrsChild from "./slot-attrs-child.qk"
+</lang-js>
+
+<SlotAttrsChild>
+    <p #slot={otherCtx from "main"}>{otherCtx.title}</p>
+</SlotAttrsChild>

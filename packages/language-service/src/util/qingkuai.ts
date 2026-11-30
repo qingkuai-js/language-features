@@ -104,7 +104,6 @@ export function findTagNameRanges(
             findRes.end = [endTagNameStartIndex, endTagNameStartIndex + tagLen]
         }
     }
-
     return findRes
 }
 

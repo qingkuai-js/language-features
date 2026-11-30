@@ -7,8 +7,9 @@ import type { CompileResult } from "../../../../types/common"
 import type { DefinitionHandler, TypeDefinitionHandler } from "../types/handlers"
 
 import { resolveFilePath } from "./file"
-import { getCompileResult } from "../compile"
+import { getComponentInfos } from "../client"
 import { TP_HANDLERS } from "../../../../shared-util/constant"
+import { getCompileResult, getCompileResultByPath } from "../compile"
 import { tpic, documents, limitedScriptLanguageFeatures } from "../state"
 import { findDefinitions as _findDefinitions } from "qingkuai-language-service"
 import { findTypeDefinitions as _findTypeDefinitions } from "qingkuai-language-service"
@@ -21,7 +22,14 @@ export const findDefinitions: DefinitionHandler = async ({ textDocument, positio
 
     const cr = await getCompileResult(document)
     const offset = document.offsetAt(position)
-    return _findDefinitions(cr, offset, resolveFilePath, findScriptBlockDefinitions)
+    return _findDefinitions(
+        cr,
+        offset,
+        resolveFilePath,
+        findScriptBlockDefinitions,
+        getCompileResultByPath,
+        getComponentInfos
+    )
 }
 
 export const findTypeDefinitions: TypeDefinitionHandler = async (

@@ -1,0 +1,18 @@
+<lang-js>
+    let expanded = true
+    let a = 1
+    let b = 2
+</lang-js>
+
+<div #if={expanded}>
+    <slot
+        name="main"
+        !value={a}
+    />
+</div>
+<div #else>
+    <slot
+        name="main"
+        !value={b}
+    />
+</div>

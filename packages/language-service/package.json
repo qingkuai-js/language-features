@@ -57,7 +57,7 @@
         "postpublish": "curl -X PUT 'https://registry-direct.npmmirror.com/-/package/qingkuai-language-service/syncs'"
     },
     "peerDependencies": {
-        "qingkuai": "catalog:"
+        "qingkuai": ">=1.0.105"
     },
     "dependencies": {
         "@vscode/emmet-helper": "catalog:",

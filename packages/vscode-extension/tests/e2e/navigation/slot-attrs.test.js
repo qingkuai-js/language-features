@@ -1,0 +1,234 @@
+const vscode = require("vscode")
+const nodeAssert = require("node:assert")
+
+const { openFixture, posOf, eventually } = require("../utils/helpers")
+
+function fileNameOf(doc) {
+    return doc.uri.fsPath.split("/").pop()
+}
+
+function lineOf(doc, search, occurrence = 1) {
+    const text = doc.getText()
+    let index = -1
+    for (let i = 0; i < occurrence; i++) {
+        index = text.indexOf(search, index + 1)
+        nodeAssert.notStrictEqual(
+            index,
+            -1,
+            `fixture should contain occurrence ${occurrence} of '${search}'`
+        )
+    }
+    return doc.positionAt(index).line
+}
+
+// 归一化为按文件排序的 "文件名:行号" 列表，避免断言依赖范围首尾字符
+function toPlaces(items) {
+    const list = Array.isArray(items) ? items : items ? [items] : []
+    return list
+        .map(item => {
+            const uri = item.targetUri || item.uri
+            const range = item.targetSelectionRange || item.range
+            return `${uri.fsPath.split("/").pop()}:${range.start.line}`
+        })
+        .sort()
+}
+
+async function definitionsAt(doc, search, occurrence, shift) {
+    return toPlaces(
+        await vscode.commands.executeCommand(
+            "vscode.executeDefinitionProvider",
+            doc.uri,
+            posOf(doc, search, occurrence, shift)
+        )
+    )
+}
+
+async function referencesAt(doc, search, occurrence, shift) {
+    return toPlaces(
+        await vscode.commands.executeCommand(
+            "vscode.executeReferenceProvider",
+            doc.uri,
+            posOf(doc, search, occurrence, shift)
+        )
+    )
+}
+
+describe("navigation/slot-attrs", function () {
+    let child
+    let parentA
+    let parentB
+    let plainChild
+    let plainParent
+    let branchChild
+    let branchParent
+
+    before(async function () {
+        child = await openFixture("navigation", "slot-attrs-child.qk")
+        parentA = await openFixture("navigation", "slot-attrs-parent-a.qk")
+        parentB = await openFixture("navigation", "slot-attrs-parent-b.qk")
+        plainChild = await openFixture("navigation", "slot-branches-child.qk")
+        plainParent = await openFixture("navigation", "slot-branches-parent.qk")
+        branchChild = await openFixture("navigation", "slot-branches-context-child.qk")
+        branchParent = await openFixture("navigation", "slot-branches-context-parent.qk")
+
+        // 预热屏障：冷启动下导航链路渐进可用，等待首个定义返回后再进入断言
+        await eventually(
+            async () => {
+                const defs = await vscode.commands.executeCommand(
+                    "vscode.executeDefinitionProvider",
+                    parentA.uri,
+                    posOf(parentA, "slotCtx.title", 1, -5)
+                )
+                nodeAssert.ok(defs && defs.length > 0, "warmup: slot context definition")
+            },
+            { message: "slot attribute navigation warmup timed out" }
+        )
+    })
+
+    it("definition: parent slot context member → child outlet attribute", async function () {
+        const titleLine = lineOf(child, "!title")
+        nodeAssert.deepStrictEqual(await definitionsAt(parentA, "slotCtx.title", 1, -5), [
+            `${fileNameOf(child)}:${titleLine}`
+        ])
+        nodeAssert.deepStrictEqual(await definitionsAt(parentA, "slotCtx.active", 1, -6), [
+            `${fileNameOf(child)}:${lineOf(child, "!active")}`
+        ])
+    })
+
+    it("definition: exclusive-branch outlets cover every same-named attribute", async function () {
+        nodeAssert.deepStrictEqual(
+            await definitionsAt(branchParent, "ctx.value", 1, -5),
+            [
+                `${fileNameOf(branchChild)}:${lineOf(branchChild, "!value", 1)}`,
+                `${fileNameOf(branchChild)}:${lineOf(branchChild, "!value", 2)}`
+            ].sort()
+        )
+    })
+
+    it("definition: same-shaped outlets keep every outlet attribute", async function () {
+        const sameChild = await openFixture("navigation", "slot-branches-context-same-child.qk")
+        const sameParent = await openFixture("navigation", "slot-branches-context-same-parent.qk")
+        nodeAssert.deepStrictEqual(
+            await definitionsAt(sameParent, "ctx.value", 1, -5),
+            [
+                `${fileNameOf(sameChild)}:${lineOf(sameChild, "!value", 1)}`,
+                `${fileNameOf(sameChild)}:${lineOf(sameChild, "!value", 2)}`
+            ].sort()
+        )
+
+        const parentLine = `${fileNameOf(sameParent)}:${lineOf(sameParent, "ctx.value")}`
+        nodeAssert.deepStrictEqual(
+            await referencesAt(sameChild, "!value", 1, -5),
+            [`${fileNameOf(sameChild)}:${lineOf(sameChild, "!value", 2)}`, parentLine].sort()
+        )
+    })
+
+    it("references: parent slot context member → outlet + every parent usage", async function () {
+        const expected = [
+            `${fileNameOf(child)}:${lineOf(child, "!title")}`,
+            `${fileNameOf(parentA)}:${lineOf(parentA, "slotCtx.title")}`,
+            `${fileNameOf(parentB)}:${lineOf(parentB, "otherCtx.title")}`
+        ].sort()
+        nodeAssert.deepStrictEqual(await referencesAt(parentA, "slotCtx.title", 1, -5), expected)
+        nodeAssert.deepStrictEqual(await referencesAt(parentB, "otherCtx.title", 1, -5), expected)
+    })
+
+    it("references: child dynamic slot attribute → every parent usage", async function () {
+        const parentLine = `${fileNameOf(parentA)}:${lineOf(parentA, "slotCtx.title")}`
+        nodeAssert.deepStrictEqual(
+            await referencesAt(child, "!title", 1, -5),
+            [parentLine, `${fileNameOf(parentB)}:${lineOf(parentB, "otherCtx.title")}`].sort()
+        )
+        nodeAssert.deepStrictEqual(await referencesAt(child, "!count", 1, -5), [parentLine])
+        nodeAssert.deepStrictEqual(await referencesAt(child, "!active", 1, -6), [parentLine])
+    })
+
+    it("references: child static slot attribute → parent usage", async function () {
+        nodeAssert.deepStrictEqual(await referencesAt(child, 'kind="box"', 1, -9), [
+            `${fileNameOf(parentA)}:${lineOf(parentA, "slotCtx.title")}`
+        ])
+    })
+
+    it("references: exclusive-branch slot attribute → sibling outlet + parent usage", async function () {
+        const parentLine = `${fileNameOf(branchParent)}:${lineOf(branchParent, "ctx.value")}`
+        nodeAssert.deepStrictEqual(
+            await referencesAt(branchChild, "!value", 1, -5),
+            [`${fileNameOf(branchChild)}:${lineOf(branchChild, "!value", 2)}`, parentLine].sort()
+        )
+        nodeAssert.deepStrictEqual(
+            await referencesAt(branchChild, "!value", 2, -5),
+            [`${fileNameOf(branchChild)}:${lineOf(branchChild, "!value", 1)}`, parentLine].sort()
+        )
+    })
+
+    it("definition/references: slot attribute value expression uses script navigation", async function () {
+        const declarationLine = lineOf(child, "let slotTitle")
+        const attributeLine = lineOf(child, "!title")
+        nodeAssert.deepStrictEqual(await definitionsAt(child, "{slotTitle}", 1, -8), [
+            `${fileNameOf(child)}:${declarationLine}`
+        ])
+        nodeAssert.deepStrictEqual(
+            await referencesAt(child, "{slotTitle}", 1, -8),
+            [
+                `${fileNameOf(child)}:${attributeLine}`,
+                `${fileNameOf(child)}:${declarationLine}`
+            ].sort()
+        )
+    })
+
+    it("definition/references: slot name attribute value and slot tag name", async function () {
+        const outletLine = lineOf(child, 'name="main"')
+        const expectedReferences = [
+            `${fileNameOf(child)}:${outletLine}`,
+            `${fileNameOf(parentA)}:${lineOf(parentA, "#slot")}`,
+            `${fileNameOf(parentB)}:${lineOf(parentB, "#slot")}`
+        ].sort()
+
+        nodeAssert.deepStrictEqual(await definitionsAt(child, '"main"', 1, -5), [
+            `${fileNameOf(child)}:${outletLine}`
+        ])
+        nodeAssert.deepStrictEqual(await referencesAt(child, '"main"', 1, -5), expectedReferences)
+        nodeAssert.deepStrictEqual(
+            await referencesAt(child, 'name="main"', 1, -10),
+            expectedReferences
+        )
+        nodeAssert.deepStrictEqual(await referencesAt(child, "<slot", 1, -4), expectedReferences)
+    })
+
+    it("definition/references: #slot usage in parent", async function () {
+        nodeAssert.deepStrictEqual(await definitionsAt(parentA, '"main"', 1, -5), [
+            `${fileNameOf(child)}:${lineOf(child, 'name="main"')}`
+        ])
+        nodeAssert.deepStrictEqual(
+            await referencesAt(parentA, '"main"', 1, -5),
+            [
+                `${fileNameOf(child)}:${lineOf(child, 'name="main"')}`,
+                `${fileNameOf(parentB)}:${lineOf(parentB, "#slot")}`
+            ].sort()
+        )
+    })
+
+    it("definition/references: default slot in exclusive branches covers every outlet", async function () {
+        const firstOutletLine = lineOf(plainChild, "<slot", 1)
+        const secondOutletLine = lineOf(plainChild, "<slot", 2)
+        const parentLine = `${fileNameOf(plainParent)}:${lineOf(plainParent, '"default"')}`
+
+        nodeAssert.deepStrictEqual(await definitionsAt(plainChild, "<slot", 2, -1), [
+            `${fileNameOf(plainChild)}:${firstOutletLine}`,
+            `${fileNameOf(plainChild)}:${secondOutletLine}`
+        ])
+        nodeAssert.deepStrictEqual(await referencesAt(plainParent, '"default"', 1, -8), [
+            `${fileNameOf(plainChild)}:${firstOutletLine}`
+        ])
+        nodeAssert.deepStrictEqual(await referencesAt(plainChild, "<slot", 1, -1), [
+            `${fileNameOf(plainChild)}:${firstOutletLine}`,
+            `${fileNameOf(plainChild)}:${secondOutletLine}`,
+            parentLine
+        ])
+        nodeAssert.deepStrictEqual(await referencesAt(plainChild, "<slot", 2, -1), [
+            `${fileNameOf(plainChild)}:${firstOutletLine}`,
+            `${fileNameOf(plainChild)}:${secondOutletLine}`,
+            parentLine
+        ])
+    })
+})
