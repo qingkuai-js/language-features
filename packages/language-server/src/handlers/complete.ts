@@ -15,9 +15,9 @@ import {
     resolveScriptBlockCompletion
 } from "qingkuai-language-service"
 import { isString } from "../../../../shared-util/assert"
+import { tpic, documents, connection, isTestingEnv } from "../state"
 import { getCompileResult, getCompileResultByPath } from "../compile"
-import { LS_HANDLERS, TP_HANDLERS } from "../../../../shared-util/constant"
-import { tpic, documents, connection, projectKind, isTestingEnv } from "../state"
+import { LS_HANDLERS, ProjectKind, TP_HANDLERS } from "../../../../shared-util/constant"
 
 export const complete: CompletionHandler = async ({ textDocument, position, context }, token) => {
     const document = documents.get(textDocument.uri)
@@ -28,6 +28,10 @@ export const complete: CompletionHandler = async ({ textDocument, position, cont
     const offset = document.offsetAt(position)
     const cr = await getCompileResult(document)
     const trigger = context?.triggerCharacter || ""
+    const projectKind = await tpic.sendRequest<string, ProjectKind>(
+        TP_HANDLERS.GetProjectKind,
+        cr.filePath
+    )
 
     // 在客户端指定文档中插入代码片段
     const insertSnippetOfDocument = (snippet: string | InsertSnippetParams) => {

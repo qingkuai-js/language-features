@@ -2,7 +2,6 @@ import type { SetStateOptions } from "./types/service"
 
 import { createLogger } from "../../../shared-util/log"
 import { isUndefined } from "../../../shared-util/assert"
-import { ProjectKind } from "../../../shared-util/constant"
 import { TextDocument } from "vscode-languageserver-textdocument"
 import { setTypeScriptFromEnv } from "../../../shared-util/qingkuai"
 import { generatePromiseAndResolver } from "../../../shared-util/sundry"
@@ -10,7 +9,6 @@ import { DEFAULT_PARTICIPANT } from "../../../shared-util/ipc/participant"
 import { TextDocuments, ProposedFeatures, createConnection } from "vscode-languageserver/node"
 
 export let isTestingEnv = true
-export let projectKind = ProjectKind.JS
 export let workspaceReadyNotified = false
 export let tpic = DEFAULT_PARTICIPANT // Typescript Plugin Icp Client
 export let limitedScriptLanguageFeatures = process.env.LIMITED_SCRIPT !== "0"
@@ -21,9 +19,6 @@ export let [tpicConnectedPromise, tpicConnectedResolver] = generatePromiseAndRes
 export function setState(options: SetStateOptions) {
     if (options.tpic) {
         tpic = options.tpic
-    }
-    if (options.projectKind) {
-        projectKind = options.projectKind
     }
     if (!isUndefined(options.isTestingEnv)) {
         isTestingEnv = options.isTestingEnv

@@ -2,11 +2,10 @@ import type { QuickPickItem, Uri } from "vscode"
 import type { GeneralFunc } from "../../../types/util"
 import type { PromiseWithState } from "../../../types/common"
 import type { LanguageClient } from "vscode-languageclient/node"
-import type { ProjectKind, TypeScriptSource } from "../../../shared-util/constant"
+import type { TypeScriptSource } from "../../../shared-util/constant"
 
 export type SetStateOptions = Partial<{
     client: LanguageClient
-    projectKind: ProjectKind
     serverModulePath: string
     typescriptEntry: string | undefined
     workspaceReadyResolver: GeneralFunc

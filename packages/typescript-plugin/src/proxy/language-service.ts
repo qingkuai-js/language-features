@@ -1,7 +1,8 @@
 import type TS from "typescript"
 
 import { adapter } from "../state"
-import { PROXIED_MARK, qkFileImpotPathRemoveRE } from "../constant"
+import { PROXIED_MARK } from "../constant"
+import { qkFileImpotPathRemoveRE } from "../regular"
 import { isQingkuaiFileName } from "../../../../shared-util/assert"
 
 // 首次获取诊断信息是完成 TypescriptAdapter 的初始化（确定 qingkuai 文件的类型定义内容）

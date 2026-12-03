@@ -5,7 +5,6 @@ import * as vscode from "vscode"
 
 import { createLogger } from "../../../shared-util/log"
 import { isUndefined } from "../../../shared-util/assert"
-import { ProjectKind } from "../../../shared-util/constant"
 import { createConfigResolver } from "qingkuai-language-service/config"
 import { ADAPTER_FS, ADAPTER_PATH } from "../../../shared-util/constant"
 import { generatePromiseAndResolver } from "../../../shared-util/sundry"
@@ -22,7 +21,6 @@ languageStatusItem.text = "$(list-flat) QingKuai Language Server"
 
 export let client: LanguageClient
 export let serverModulePath: string
-export let projectKind = ProjectKind.JS
 export let typeScriptEntry: string | undefined
 export let limitedScriptLanguageFeatures = true
 
@@ -34,9 +32,6 @@ export let [workspaceReadyPromise, workspaceReadyResolver] = generatePromiseAndR
 export function setState(options: SetStateOptions) {
     if (!isUndefined(options.client)) {
         client = options.client
-    }
-    if (!isUndefined(options.projectKind)) {
-        projectKind = options.projectKind
     }
     if (!isUndefined(options.serverModulePath)) {
         serverModulePath = options.serverModulePath

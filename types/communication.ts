@@ -8,7 +8,6 @@ import type {
 } from "./common"
 import type TS from "typescript"
 import type { Range } from "vscode-languageserver/node"
-import type { ProjectKind } from "../shared-util/constant"
 
 export interface CompressedPositions {
     flags: Pair<number>[]
@@ -24,7 +23,6 @@ export interface ConfigPluginParms {
 export interface ConnectToTsServerParams {
     sockPath: string
     isReconnect: boolean
-    projectKind: ProjectKind
 }
 
 export interface RenameFileParams {

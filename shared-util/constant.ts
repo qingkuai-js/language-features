@@ -48,6 +48,7 @@ export enum TP_HANDLERS {
     GetDiagnostic = "getDiagnostic",
     GetCompletion = "getCompletion",
     UpdateContent = "updateContent",
+    GetProjectKind = "getProjectKind",
     FindDefinition = "findDefinition",
     ResolveFilePath = "resolveFilePath",
     DidOpen = "didOpenQingkuaiDocument",
@@ -63,8 +64,7 @@ export enum TP_HANDLERS {
     ResolveCompletionItem = "resolveCompletionItem",
     GetCompTagCompletions = "getCompTagCompletions",
     GetCompAttrCompletions = "getCompAttrCompletions",
-    Retransmission = "retransmissionToQingkuaiLanguageServer",
-    InfferedProjectAsTypescript = "InfferedLanguageServerProjectAsTypescript"
+    Retransmission = "retransmissionToQingkuaiLanguageServer"
 }
 
 export enum LS_HANDLERS {

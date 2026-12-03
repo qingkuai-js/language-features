@@ -1,6 +1,7 @@
 import {
     attachUpdateContent,
     attachGetLanguageId,
+    attachGetProjectKind,
     attachDocumentManager,
     attachResolveFilePath,
     attachGetCompAttrCompletions
@@ -33,6 +34,7 @@ export function attachLanguageServerIPCHandlers() {
         attachPrepareRename,
         attachGetCompletion,
         attachUpdateContent,
+        attachGetProjectKind,
         attachFindDefinitions,
         attachDocumentManager,
         attachResolveFilePath,

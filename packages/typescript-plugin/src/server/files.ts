@@ -4,9 +4,10 @@ import type {
     TPICCommonRequestParams
 } from "../../../../types/communication"
 
+import { resolveProjectKind } from "./project-kind"
 import { refreshDiagnostics } from "./diagnostic/refresh"
-import { TP_HANDLERS } from "../../../../shared-util/constant"
 import { tsPluginIpcServer, adapter, projectService } from "../state"
+import { ProjectKind, TP_HANDLERS } from "../../../../shared-util/constant"
 
 export function attachGetCompAttrCompletions() {
     tsPluginIpcServer.onRequest<TPICCommonRequestParams>(
@@ -23,6 +24,7 @@ export function attachDocumentManager() {
         projectService.openClientFile(fileName)
         adapter.service.confirmTypes(fileInfo)
         fileInfo.isOpen = true
+        resolveProjectKind(fileName)
     })
 
     tsPluginIpcServer.onRequest(TP_HANDLERS.DidClose, (fileName: string) => {
@@ -52,15 +54,22 @@ export function attachUpdateContent() {
         // 如果语言类型发生变化，清空所有持有该文件的项目语义缓存，让旧 SourceFile 的引用归零后再按新 kind 解析
         if (previous && previous.isTS !== params.isTS) {
             const scriptInfo = projectService.getScriptInfo(params.fileName)
-            if (!scriptInfo) {
-                return
-            }
-            for (const project of scriptInfo.containingProjects) {
+            for (const project of scriptInfo?.containingProjects ?? []) {
                 ;(projectService as any).clearSemanticCache?.(project)
             }
         }
+        
         const ret = adapter.service.updateQingkuaiFile(params)
+        if (params.isTS) {
+            resolveProjectKind(params.fileName, true)
+        }
         return (refreshDiagnostics(false), ret)
+    })
+}
+
+export function attachGetProjectKind() {
+    tsPluginIpcServer.onRequest<string, ProjectKind>(TP_HANDLERS.GetProjectKind, fileName => {
+        return resolveProjectKind(fileName)
     })
 }
 

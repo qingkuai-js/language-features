@@ -11,7 +11,6 @@ import {
     client,
     setState,
     disposables,
-    projectKind,
     outputChannel,
     serverModulePath,
     languageStatusItem,
@@ -161,8 +160,7 @@ async function configTsServerPlugin(isReconnect: boolean) {
     return () => {
         return client.sendRequest(LS_HANDLERS.ConnectToTsServer, {
             sockPath,
-            isReconnect,
-            projectKind
+            isReconnect
         } satisfies ConnectToTsServerParams)
     }
 }
