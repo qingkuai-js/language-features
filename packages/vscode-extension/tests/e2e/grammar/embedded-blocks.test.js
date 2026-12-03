@@ -117,6 +117,40 @@ describe("grammar/embedded blocks", function () {
         )
     })
 
+    it("closes embedded ts after a type alias without semicolon", function () {
+        // 内置 ts grammar 的 type 别名在行尾没有分号时不会退出声明作用域，
+        // 曾把结束标签解析成类型参数，导致后续内容全部落进 ts scope
+        const doc = tokenize(
+            [
+                "<lang-ts>",
+                "type Meta = {",
+                "    props: {",
+                "        title: string",
+                "    }",
+                "}",
+                "</lang-ts>",
+                "<div>after</div>",
+                ""
+            ].join("\n")
+        )
+        nodeAssert.strictEqual(
+            doc[6].tokens[0].scopes[doc[6].tokens[0].scopes.length - 1],
+            "punctuation.definition.tag.begin.qk",
+            "expected the closing tag to end the embedded ts block"
+        )
+        nodeAssert.ok(
+            doc[7].tokens.some(t => t.scopes.includes("meta.tag.normal.div.start.qk")),
+            "expected the div after the closing tag to be tokenized as a template tag"
+        )
+
+        // 同行空块仍按原有 end 语义正常闭合
+        const inline = tokenize("<lang-ts></lang-ts>\n<div>after</div>\n")
+        nodeAssert.strictEqual(
+            inline[1].tokens[0].scopes[inline[1].tokens[0].scopes.length - 1],
+            "punctuation.definition.tag.begin.qk"
+        )
+    })
+
     it("terminates external style blocks at self-closing tags", function () {
         for (const tag of ["lang-css", "lang-scss"]) {
             const doc = tokenize(`<${tag} src="./common.css"/>\n<div>after</div>\n`)
