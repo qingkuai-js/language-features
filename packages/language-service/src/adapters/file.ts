@@ -1,11 +1,10 @@
 import type TS from "typescript"
-import type { FileEdit } from "./convert/content"
 import type { LSMessage } from "../types/service"
 import type { TypescriptAdapter } from "./adapter"
-import type { Getter } from "../../../../types/util"
-import type { LSDiagnostic } from "../types/adapter"
+import type { Getter, Setter } from "../../../../types/util"
 import type { ASTPositionWithFlag } from "qingkuai/compiler"
-import type { ComponentAttributeItem, TsNormalizedPath } from "../../../../types/common"
+import type { Pair, TsNormalizedPath } from "../../../../types/common"
+import type { LSDiagnostic, FileInsertionItem } from "../types/adapter"
 import type { UpdateContentParams, UpdateContentResult } from "../../../../types/communication"
 
 import {
@@ -15,9 +14,8 @@ import {
 } from "../../../../shared-util/qingkuai"
 import { INITIAL_VERSION } from "../constants"
 import { PositionFlag } from "qingkuai/compiler"
-import { ignoredComponentNameChars } from "../regular"
-import { util as qingkuaiUtils } from "qingkuai/compiler"
 import { getIdentifierDescriptionsMap } from "../util/qingkuai"
+import { traverseObject } from "../../../../shared-util/sundry"
 
 export class QingkuaiFileInfo {
     public isOpen = false
@@ -25,48 +23,37 @@ export class QingkuaiFileInfo {
     public slotNames: string[] = []
     public qingkuaiPackagePath = ""
     public defaultExportTypeStr = ""
+    public componentNameApplied = false
     public lsDiagnostics: LSDiagnostic[] = []
     public erasedExportNames = new Set<string>()
-    public attributes: ComponentAttributeItem[] = []
-
-    private nextAdjustSourceIndex = -1
 
     constructor(
         public code: string,
         public isTS: boolean,
         public version: number,
-        public componentName: string,
+        public currentItos: number[],
+        public currentStoi: number[],
         public path: TsNormalizedPath,
         public getTypeDelayIndexes: number[],
         public idDescriptions: Record<string, string>,
         private ts: typeof TS,
-        private itos: number[],
-        private stoi: number[],
         private positions: ASTPositionWithFlag[],
         private getSourceFile: Getter<TS.SourceFile>
     ) {}
 
     get compressedIndexMap() {
         return {
-            aitos: compressNumberArray(this.itos),
-            astoi: compressNumberArray(this.stoi)
+            aitos: compressNumberArray(this.currentItos),
+            astoi: compressNumberArray(this.currentStoi)
         }
     }
 
-    get currentItos(): number[] {
-        return this.itos
-    }
-
-    get currentStoi(): number[] {
-        return this.stoi
-    }
-
     getSourceIndex(interIndex: number) {
-        return this.itos[interIndex]
+        return this.currentItos[interIndex]
     }
 
     getInterIndex(sourceIndex: number) {
-        return this.stoi[sourceIndex]
+        return this.currentStoi[sourceIndex]
     }
 
     // 避免各调用点解引用 undefined 抛异常打断整条请求
@@ -77,55 +64,6 @@ export class QingkuaiFileInfo {
     isPositionFlagSetAtIndex(key: keyof typeof PositionFlag, index: number) {
         const position = this.getPositionByIndex(index)
         return !!position && !!(position.flag & PositionFlag[key])
-    }
-
-    adjustIndexMap(edit: FileEdit) {
-        const newItos: number[] = []
-        const editStartIndex = edit.editStartIndex
-        const prefixEnd = Math.min(editStartIndex, this.itos.length)
-        for (let i = 0; i < prefixEnd; i++) {
-            newItos.push(this.itos[i])
-        }
-
-        for (let i = 0, j = editStartIndex; i < edit.items.length; i++) {
-            const item = edit.items[i]
-            const contentLength = item.content.length
-            const [interStart, interEnd] = [j, (j += contentLength)]
-            for (let i = 0; i < this.stoi.length; i++) {
-                if (this.stoi[i] > interStart) {
-                    this.stoi[i] += contentLength
-                }
-            }
-            if (!item.sourceRange) {
-                for (let k = 0; k < contentLength; k++) {
-                    newItos.push(-1)
-                }
-
-                if (this.nextAdjustSourceIndex !== -1) {
-                    newItos[interStart] = this.nextAdjustSourceIndex
-                    this.stoi[this.nextAdjustSourceIndex] = interStart
-                    this.nextAdjustSourceIndex = -1
-                }
-                continue
-            }
-
-            const [sourceStart, sourceEnd] = item.sourceRange
-            this.stoi[sourceEnd] = interEnd
-            this.nextAdjustSourceIndex = sourceEnd
-
-            for (let i = 0; i < contentLength; i++) {
-                newItos.push(Math.min(sourceStart + i, sourceEnd - 1))
-            }
-            if (contentLength) {
-                for (let i = 0; i < sourceEnd - sourceStart; i++) {
-                    this.stoi[sourceStart + i] = Math.min(interStart + i, interEnd - 1)
-                }
-            }
-        }
-        for (let i = editStartIndex; i < this.itos.length; i++) {
-            newItos.push(this.itos[i])
-        }
-        this.itos = newItos
     }
 
     pushDiagnostic(start: number, end: number, value: LSMessage, isSourceLoc?: boolean) {
@@ -148,12 +86,176 @@ export class QingkuaiFileInfo {
     }
 }
 
+export class FileInsertion {
+    public items: FileInsertionItem[] = []
+
+    private index = -1
+    private nextAdjustSourceIndex = -1
+    private insertInfo: Record<number, number> = {}
+
+    constructor(
+        private fileInfo: QingkuaiFileInfo,
+        private updateContent: Setter<string>
+    ) {}
+
+    get isEmpty() {
+        return this.items.length === 0
+    }
+
+    get editStartIndex() {
+        return this.getEditedIndex(this.index)
+    }
+
+    setEditIndex(index: number) {
+        this.index = index
+    }
+
+    getEditedIndex(index: number) {
+        let ret = index
+        traverseObject(this.insertInfo, (key, value) => {
+            if (key < index) {
+                ret += value
+            }
+        })
+        return ret
+    }
+
+    push(content: string, sourceRange?: Pair<number>) {
+        this.items.push({ content, sourceRange })
+    }
+
+    flush() {
+        if (!this.items.length) {
+            return
+        }
+
+        let newContent: string
+        const startIndex = this.editStartIndex
+        const originalContent = this.fileInfo.code
+        newContent = originalContent.slice(0, startIndex)
+
+        for (const item of this.items) {
+            newContent += item.content
+        }
+        newContent += this.fileInfo.code.slice(startIndex)
+        this.updateContent(newContent)
+        this.adjustIndexMap()
+
+        for (const item of this.items) {
+            this.insertInfo[this.index] ??= 0
+            this.insertInfo[this.index] += item.content.length
+        }
+        this.index = -1
+        this.items = []
+    }
+
+    private adjustIndexMap() {
+        const newItos: number[] = []
+        const itos = this.fileInfo.currentItos
+        const stoi = this.fileInfo.currentStoi
+        const editStartIndex = this.editStartIndex
+        const prefixEnd = Math.min(editStartIndex, itos.length)
+        for (let i = 0; i < prefixEnd; i++) {
+            newItos.push(itos[i])
+        }
+
+        for (let i = 0, j = editStartIndex; i < this.items.length; i++) {
+            const item = this.items[i]
+            const contentLength = item.content.length
+            const [interStart, interEnd] = [j, (j += contentLength)]
+            for (let i = 0; i < stoi.length; i++) {
+                if (stoi[i] > interStart) {
+                    stoi[i] += contentLength
+                }
+            }
+            if (!item.sourceRange) {
+                for (let k = 0; k < contentLength; k++) {
+                    newItos.push(-1)
+                }
+
+                if (this.nextAdjustSourceIndex !== -1) {
+                    newItos[interStart] = this.nextAdjustSourceIndex
+                    stoi[this.nextAdjustSourceIndex] = interStart
+                    this.nextAdjustSourceIndex = -1
+                }
+                continue
+            }
+
+            const [sourceStart, sourceEnd] = item.sourceRange
+            stoi[sourceEnd] = interEnd
+            this.nextAdjustSourceIndex = sourceEnd
+
+            for (let i = 0; i < contentLength; i++) {
+                newItos.push(Math.min(sourceStart + i, sourceEnd - 1))
+            }
+            if (contentLength) {
+                for (let i = 0; i < sourceEnd - sourceStart; i++) {
+                    stoi[sourceStart + i] = Math.min(interStart + i, interEnd - 1)
+                }
+            }
+        }
+        for (let i = editStartIndex; i < itos.length; i++) {
+            newItos.push(itos[i])
+        }
+        this.fileInfo.currentItos = newItos
+    }
+}
+
+export class FileReplacement {
+    private items: { start: number; end: number; content: string }[] = []
+
+    constructor(
+        private fileInfo: QingkuaiFileInfo,
+        private updateContent: Setter<string>
+    ) {}
+
+    replace(start: number, end: number, content: string) {
+        this.items.push({ start, end, content })
+    }
+
+    flush() {
+        if (!this.items.length) {
+            return
+        }
+
+        let code = this.fileInfo.code
+        for (const item of this.items.sort((a, b) => b.start - a.start)) {
+            this.adjustIndexMap(item.start, item.end, item.content.length)
+            code = code.slice(0, item.start) + item.content + code.slice(item.end)
+        }
+        this.items = []
+        this.updateContent(code)
+    }
+
+    private adjustIndexMap(start: number, end: number, newLength: number) {
+        const delta = newLength - (end - start)
+        if (!delta) {
+            return
+        }
+        const itos = this.fileInfo.currentItos
+        const stoi = this.fileInfo.currentStoi
+        const newItos = itos.slice(0, start)
+        for (let i = 0; i < newLength; i++) {
+            newItos.push(-1)
+        }
+        for (let i = end; i < itos.length; i++) {
+            newItos.push(itos[i])
+        }
+        this.fileInfo.currentItos = newItos
+        for (let i = 0; i < stoi.length; i++) {
+            if (stoi[i] >= end) {
+                stoi[i] += delta
+            } else if (stoi[i] >= start) {
+                stoi[i] = start
+            }
+        }
+    }
+}
+
 export function updateQingkuaiFile(
     adapter: TypescriptAdapter,
     params: UpdateContentParams
 ): UpdateContentResult {
-    const itos = recoverNumberArray(params.itos)
-    const stoi = recoverNumberArray(params.stoi)
     const path = adapter.getNormalizedPath(params.fileName)
     const existing = adapter.qingkuaiFileInfos.get(path)
     const positions = recoverPositions(params.positions)
@@ -165,13 +267,12 @@ export function updateQingkuaiFile(
         params.content,
         params.isTS,
         existing?.version ?? INITIAL_VERSION,
-        filePathToComponentName(adapter, path),
+        recoverNumberArray(params.itos),
+        recoverNumberArray(params.stoi),
         path,
         params.getTypeDelayIndexes,
         params.identifierDescriptions,
         adapter.ts,
-        itos,
-        stoi,
         positions,
         () => adapter.getDefaultSourceFile(path)!
     )
@@ -192,15 +293,6 @@ export function ensureGetQingkuaiFileInfo(adapter: TypescriptAdapter, path: TsNo
     return (adapter.service.confirmTypes(newFileInfo), newFileInfo)
 }
 
-function filePathToComponentName(adapter: TypescriptAdapter, filePath: string) {
-    const ext = adapter.path.ext(filePath)
-    const base = adapter.path.base(filePath).slice(0, -ext.length)
-    const componentName = qingkuaiUtils
-        .kebab2Camel(base, true)
-        .replace(ignoredComponentNameChars, "")
-    return componentName || "Anonymous"
-}
-
 function compileQingkuaiFile(adapter: TypescriptAdapter, path: TsNormalizedPath) {
     const compileRes = adapter.compile(path)
     const existing = adapter.qingkuaiFileInfos.get(path)
@@ -209,13 +301,12 @@ function compileQingkuaiFile(adapter: TypescriptAdapter, path: TsNormalizedPath)
         compileRes.code,
         compileRes.scriptDescriptor.isTS,
         newVersion,
-        filePathToComponentName(adapter, path),
+        compileRes.indexMap.itos,
+        compileRes.indexMap.stoi,
         path,
         compileRes.getTypeDelayInterIndexes,
         getIdentifierDescriptionsMap(compileRes),
         adapter.ts,
-        compileRes.indexMap.itos,
-        compileRes.indexMap.stoi,
         compileRes.positions,
         () => adapter.getDefaultSourceFile(path)!
     )

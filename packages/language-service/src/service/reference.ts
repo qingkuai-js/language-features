@@ -51,6 +51,11 @@ export async function findReferences(
             return null
         }
         offset = tagNameRanges.start[0]
+    } else if (surroundingNode?.componentTag) {
+        const tagNameRanges = findTagNameRanges(surroundingNode, offset)
+        if (tagNameRanges.start && tagNameRanges.end && offset >= tagNameRanges.end[0]) {
+            offset = tagNameRanges.start[0] + (offset - tagNameRanges.end[0])
+        }
     }
 
     let references: Location[] = []

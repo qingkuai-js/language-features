@@ -2,8 +2,8 @@ import {
     attachUpdateContent,
     attachGetLanguageId,
     attachDocumentManager,
-    attachGetComponentInfos,
-    attachResolveFilePath
+    attachResolveFilePath,
+    attachGetCompAttrCompletions
 } from "./files"
 import { attachHoverTip } from "./hover"
 import { attachWaitCommand } from "./command"
@@ -39,7 +39,7 @@ export function attachLanguageServerIPCHandlers() {
         attachGetSignatureHelp,
         attachGetNavigationTree,
         attachRefreshDiagnostic,
-        attachGetComponentInfos,
-        attachFindImplementation
+        attachFindImplementation,
+        attachGetCompAttrCompletions
     ])
 }

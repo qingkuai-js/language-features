@@ -7,7 +7,6 @@ import type { HoverHandler } from "../types/handlers"
 import type { AnyObject } from "../../../../types/util"
 
 import { getCompileResult } from "../compile"
-import { getComponentInfos } from "../client"
 import { doHover } from "qingkuai-language-service"
 import { tpic, documents, isTestingEnv, connection } from "../state"
 import { LS_HANDLERS, TP_HANDLERS } from "../../../../shared-util/constant"
@@ -19,14 +18,7 @@ export const hover: HoverHandler = async ({ textDocument, position }, token) => 
 
     const cr = await getCompileResult(documents.get(textDocument.uri)!)
     const offset = cr.document.offsetAt(position)
-    return doHover(
-        cr,
-        offset,
-        isTestingEnv,
-        getCssConfig,
-        getScriptBlockHoverTip,
-        getComponentInfos
-    )
+    return doHover(cr, offset, isTestingEnv, getCssConfig, getScriptBlockHoverTip)
 }
 
 async function getCssConfig(uri: string): Promise<AnyObject> {

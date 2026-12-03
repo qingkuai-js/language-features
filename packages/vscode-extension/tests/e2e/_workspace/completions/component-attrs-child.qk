@@ -1,0 +1,13 @@
+<lang-ts>
+    interface Meta {
+        props: {
+            title: string
+            count?: number
+        }
+        refs: {
+            el: HTMLElement
+        }
+    }
+</lang-ts>
+
+<p>child</p>

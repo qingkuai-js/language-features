@@ -24,11 +24,15 @@ import type { QingkuaiFileInfo } from "./file"
 import type { Logger } from "../../../../shared-util/log"
 import type { AdapterFS, AdapterPath, TsNormalizedPath } from "../../../../types/common"
 
+import {
+    getAndConvertCompletionInfo,
+    getAndConvertCompletionDetail,
+    getAndConvertCompTagCompletions
+} from "./convert/completion"
 import { setState } from "./state"
 import { proxyProject } from "./proxies"
 import { resolveFilePath } from "./convert/file"
 import { getNavigationTree } from "./convert/navtree"
-import { getComponentInfos } from "./convert/component"
 import { getAndConvertHoverTip } from "./convert/hover"
 import { LocationConvertor } from "./convert/localtions"
 import { getAndConvertReferences } from "./convert/reference"
@@ -36,11 +40,11 @@ import { getAndConvertDiagnostics } from "./convert/diagnostic"
 import { getAndConvertInlayHints } from "./convert/inlay-hint"
 import { getAndConvertSignatureHelp } from "./convert/signature"
 import { isQingkuaiFileName } from "../../../../shared-util/assert"
+import { getAndConvertCompAttrCompletions } from "./convert/component"
 import { ensureGetQingkuaiFileInfo, updateQingkuaiFile } from "./file"
 import { findAndConvertImplementations } from "./convert/implementation"
 import { confirmTypesForCompileResultWithAdapter } from "./convert/content"
 import { getAndConvertDefinitions, getAndConvertTypeDefinitions } from "./convert/definition"
-import { getAndConvertCompletionDetail, getAndConvertCompletionInfo } from "./convert/completion"
 import { getAndConvertPrepareRenameLocation, getAndConvertRenameLocations } from "./convert/rename"
 
 export class TypescriptAdapter {
@@ -234,8 +238,12 @@ class AdapterService {
         return getAndConvertPrepareRenameLocation(this.adapter, params)
     }
 
-    getComponentInfos(fileName: string) {
-        return getComponentInfos(this.adapter, this.adapter.getNormalizedPath(fileName))
+    getCompTagCompletions(fileName: string) {
+        return getAndConvertCompTagCompletions(this.adapter, fileName)
+    }
+
+    getCompAttrCompletions(params: TPICCommonRequestParams) {
+        return getAndConvertCompAttrCompletions(this.adapter, params)
     }
 
     updateQingkuaiFile(params: UpdateContentParams) {

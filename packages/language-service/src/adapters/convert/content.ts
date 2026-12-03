@@ -1,16 +1,11 @@
 import type TS from "typescript"
 
-import type {
-    MetaType,
-    FileEditItem,
-    ExtractedSlotName,
-    ExtractedSlotContext
-} from "../../types/adapter"
+import type { MetaType, ExtractedSlotName, ExtractedSlotContext } from "../../types/adapter"
 import type { QingkuaiFileInfo } from "../file"
 import type { TypescriptAdapter } from "../adapter"
 import type { Logger } from "../../../../../shared-util/log"
 import type { Getter, Setter } from "../../../../../types/util"
-import type { ComponentAttributeItem, Pair } from "../../../../../types/common"
+import type { Pair, AdapterPath } from "../../../../../types/common"
 
 import {
     UnknownMetaMember,
@@ -18,10 +13,15 @@ import {
     TypeExportNotAllowed,
     MetaOrMemberNonObjectTs
 } from "../../messages/error"
+import {
+    ComponentNameConflict,
+    MetaOrMemberNonObjectJs,
+    ComponentNameNotDerivable
+} from "../../messages/warn"
 import { setState, ts as stateTs } from "../state"
-import { MetaOrMemberNonObjectJs } from "../../messages/warn"
+import { FileInsertion, FileReplacement } from "../file"
 import { isUndefined } from "../../../../../shared-util/assert"
-import { traverseObject } from "../../../../../shared-util/sundry"
+import { getComponentNameFromFilePath } from "../../util/qingkuai"
 import { isIndexesInvalid } from "../../../../../shared-util/qingkuai"
 import { META_TYPE_ID, META_MEMBER_IDS, LSU_AND_DOT } from "../../constants"
 import { isInTopScope, walkTsNode, isComponentFuncReturns } from "../ts-ast"
@@ -34,6 +34,7 @@ export function confirmTypesForCompileResultWithAdapter(
     return confirmTypesForCompileResult(
         adapter.ts,
         adapter.logger,
+        adapter.path,
         fileInfo,
         newContent => {
             adapter.updateContent(fileInfo, newContent)
@@ -47,6 +48,7 @@ export function confirmTypesForCompileResultWithAdapter(
 export function confirmTypesForCompileResult(
     ts: typeof TS,
     logger: Logger,
+    path: AdapterPath,
     fileInfo: QingkuaiFileInfo,
     updateContent: Setter<string>,
     getTsProgram: Getter<TS.Program | undefined>
@@ -68,7 +70,12 @@ export function confirmTypesForCompileResult(
         setState({ ts })
     }
 
-    if (fileInfo.typesConfirmed || !updateSourceFile()) {
+    if (fileInfo.typesConfirmed) {
+        return
+    }
+    renameComponentExport(ts, path, fileInfo, updateContent)
+
+    if (!updateSourceFile()) {
         return
     }
 
@@ -94,15 +101,11 @@ export function confirmTypesForCompileResult(
     const metaInstanceId = "__qk__metaInstance"
     const emptyObjectStr = `${LSU}.EmptyObject`
     const intrinsics = Array.from(META_MEMBER_IDS)
-    const edit = new FileEdit(fileInfo, updateContent)
+    const insertion = new FileInsertion(fileInfo, updateContent)
     const getTypeDelayIndexesSet = new Set(fileInfo.getTypeDelayIndexes)
 
     // 源位置可能落在虚拟文件的未映射区间（itos 为 -1），
     // 任一端点为 -1 时去除 sourceRange，避免负索引污染映射
-    //
-    // Source positions may fall in unmapped virtual-file regions
-    // (itos is -1); drop the sourceRange when either endpoint is -1
-    // to prevent negative-index pollution of the mapping
     const toSourceRange = (node: TS.Node): [number, number] | undefined => {
         const start = fileInfo.getSourceIndex(node.getStart())
         const end = fileInfo.getSourceIndex(node.getEnd())
@@ -374,54 +377,6 @@ export function confirmTypesForCompileResult(
         }
     }
 
-    // 提取组件的 props / refs 属性并记录到 fileInfo.attributes
-    if (metaType && metaType.type.flags & ts.TypeFlags.Object) {
-        for (const [kind, member] of [
-            ["Props", "props"],
-            ["Refs", "refs"]
-        ] as const) {
-            const memberSymbol = typeChecker.getPropertyOfType(metaType.type, member)
-            if (!memberSymbol) {
-                continue
-            }
-
-            const memberType = typeChecker.getTypeOfSymbolAtLocation(memberSymbol, sourceFile)
-            if (!(memberType.flags & ts.TypeFlags.Object)) {
-                continue
-            }
-
-            for (const property of typeChecker.getPropertiesOfType(memberType)) {
-                const propertyType = typeChecker.getTypeOfSymbolAtLocation(property, sourceFile)
-                const attributeItem: ComponentAttributeItem = {
-                    kind,
-                    name: property.name,
-                    stringCandidates: [],
-                    type: typeChecker.typeToString(propertyType),
-                    optional: !!(property.flags & ts.SymbolFlags.Optional),
-                    mayBeEvent: kind === "Props" && isMayBeEventType(propertyType),
-                    couldBeString: !!(propertyType.flags & ts.TypeFlags.StringLike)
-                }
-                if (propertyType.isUnion()) {
-                    propertyType.types.forEach(t => {
-                        if (t.flags & ts.TypeFlags.StringLiteral) {
-                            attributeItem.stringCandidates.push(
-                                JSON.parse(typeChecker.typeToString(t))
-                            )
-                        }
-                        attributeItem.couldBeString ||= !!(t.flags & ts.TypeFlags.StringLike)
-                    })
-                } else if (propertyType.flags & ts.TypeFlags.StringLiteral) {
-                    attributeItem.stringCandidates.push(
-                        JSON.parse(typeChecker.typeToString(propertyType))
-                    )
-                }
-                if (isEnumerablePropertyOfGlobalTypes(ts, property)) {
-                    fileInfo.attributes.push(attributeItem)
-                }
-            }
-        }
-    }
-
     const getIntrinsicType = (member: string, inArg?: boolean) => {
         if (!metaType) {
             return emptyObjectStr
@@ -474,33 +429,33 @@ export function confirmTypesForCompileResult(
     }
 
     if (fileInfo.isTS) {
-        edit.setEditIndex(posOfSecondLineStart)
-        edit.push(getIntrinsicDeclrations())
-        edit.flush()
+        insertion.setEditIndex(posOfSecondLineStart)
+        insertion.push(getIntrinsicDeclrations())
+        insertion.flush()
         if (metaTypeParametersText) {
-            edit.setEditIndex(componentFuncNode.initializer!.getStart())
-            edit.push(metaTypeParametersText)
-            edit.flush()
+            insertion.setEditIndex(componentFuncNode.initializer!.getStart())
+            insertion.push(metaTypeParametersText)
+            insertion.flush()
         }
         if (metaTypeParametersText) {
-            edit.setEditIndex(componentFuncNode.initializer!.getStart())
-            edit.push(`<${metaTypeParametersText}>`)
-            edit.flush()
+            insertion.setEditIndex(componentFuncNode.initializer!.getStart())
+            insertion.push(`<${metaTypeParametersText}>`)
+            insertion.flush()
         }
-        edit.setEditIndex(componentFuncNode.initializer!.getStart() + 5)
-        edit.push(
+        insertion.setEditIndex(componentFuncNode.initializer!.getStart() + 5)
+        insertion.push(
             intrinsics.reduce((ret, cur, index) => {
                 const isLast = index === intrinsics.length - 1
                 return `${ret}${cur}: ${getIntrinsicType(cur, true)}; ${isLast ? "slots: " : ""}`
             }, ": { ")
         )
     } else {
-        edit.setEditIndex(0)
-        edit.push(getIntrinsicDeclrations())
-        edit.flush()
-        edit.setEditIndex(componentFuncNode.parent.getStart())
-        edit.push("/**\n" + templateTags.join("\n") + "\n")
-        edit.push(
+        insertion.setEditIndex(0)
+        insertion.push(getIntrinsicDeclrations())
+        insertion.flush()
+        insertion.setEditIndex(componentFuncNode.parent.getStart())
+        insertion.push("/**\n" + templateTags.join("\n") + "\n")
+        insertion.push(
             intrinsics.reduce((ret, cur, index) => {
                 const postfix = index === intrinsics.length - 1 ? " * @param {" : ""
                 return `${ret} * @param {${getIntrinsicType(cur, true)}} meta.${cur}\n${postfix}`
@@ -508,30 +463,30 @@ export function confirmTypesForCompileResult(
         )
     }
     if (!slotNames.length) {
-        edit.push(`${LSU_AND_DOT}EmptyObject`)
+        insertion.push(`${LSU_AND_DOT}EmptyObject`)
     } else {
-        edit.push("{ ")
+        insertion.push("{ ")
         for (let i = 0; i < slotNames.length; i++) {
-            edit.push(qingkuaiUtil.toPropertyKey(slotNames[i].name), slotNames[i].sourceRange)
+            insertion.push(qingkuaiUtil.toPropertyKey(slotNames[i].name), slotNames[i].sourceRange)
             const groups = slotContextGroups[i]?.length ? slotContextGroups[i] : [[]]
             for (let g = 0; g < groups.length; g++) {
-                edit.push(g === 0 ? ": (context: { " : " | { ")
+                insertion.push(g === 0 ? ": (context: { " : " | { ")
                 for (const { property, valueType } of groups[g]) {
-                    edit.push(qingkuaiUtil.toPropertyKey(property.name), property.sourceRange)
-                    edit.push(`: ${valueType}; `)
+                    insertion.push(qingkuaiUtil.toPropertyKey(property.name), property.sourceRange)
+                    insertion.push(`: ${valueType}; `)
                 }
-                edit.push("}")
+                insertion.push("}")
             }
-            edit.push(") => void;")
+            insertion.push(") => void;")
         }
-        edit.push(" }")
+        insertion.push(" }")
     }
     if (fileInfo.isTS) {
-        edit.push("}")
+        insertion.push("}")
     } else {
-        edit.push("} meta.slots\n */\n")
+        insertion.push("} meta.slots\n */\n")
     }
-    edit.flush()
+    insertion.flush()
     updateSourceFile()
 
     const sourceFileSymbol = typeChecker.getSymbolAtLocation(sourceFile)!
@@ -550,66 +505,131 @@ export function confirmTypesForCompileResult(
     }
 }
 
-export class FileEdit {
-    private index = -1
-    private insertInfo: Record<number, number> = {}
+function renameComponentExport(
+    ts: typeof TS,
+    path: AdapterPath,
+    fileInfo: QingkuaiFileInfo,
+    updateContent: Setter<string>
+) {
+    if (fileInfo.componentNameApplied) {
+        return
+    }
+    fileInfo.componentNameApplied = true
 
-    public items: FileEditItem[] = []
+    const requested = getComponentNameFromFilePath(fileInfo.path, path)
+    const sourceFile = ts.createSourceFile(
+        fileInfo.path,
+        fileInfo.code,
+        ts.ScriptTarget.Latest,
+        true,
+        fileInfo.isTS ? ts.ScriptKind.TS : ts.ScriptKind.JS
+    )
+    const baseName = requested || "Anonymous"
+    const identifiers = getModuleScopeIdentifiers(ts, sourceFile)
 
-    constructor(
-        private fileInfo: QingkuaiFileInfo,
-        private updateContent: Setter<string>
-    ) {}
-
-    get isEmpty() {
-        return this.items.length === 0
+    let name = baseName
+    for (let i = 1; identifiers.has(name); i++) {
+        name = baseName + i
     }
 
-    get editStartIndex() {
-        return this.getEditedIndex(this.index)
+    if (!requested) {
+        fileInfo.pushDiagnostic(0, 0, ComponentNameNotDerivable(name), true)
+    } else if (name !== requested) {
+        const id = identifiers.get(requested)!
+        const start = fileInfo.getSourceIndex(id.getStart())
+        const end = fileInfo.getSourceIndex(id.getEnd())
+        if (isIndexesInvalid(start, end)) {
+            fileInfo.pushDiagnostic(0, 0, ComponentNameConflict(requested, name), true)
+        } else {
+            fileInfo.pushDiagnostic(start, end, ComponentNameConflict(requested, name), true)
+        }
     }
 
-    setEditIndex(index: number) {
-        this.index = index
-    }
-
-    getEditedIndex(index: number) {
-        let ret = index
-        traverseObject(this.insertInfo, (key, value) => {
-            if (key < index) {
-                ret += value
-            }
-        })
-        return ret
-    }
-
-    push(content: string, sourceRange?: Pair<number>) {
-        this.items.push({ content, sourceRange })
-    }
-
-    flush() {
-        if (!this.items.length) {
+    const starts: number[] = []
+    const carrier = qingkuaiConstants.LSC.COMPONENT_DEFAULT
+    const replacement = new FileReplacement(fileInfo, updateContent)
+    for (let i = 0, index = fileInfo.code.length; i < 2; i++) {
+        index = fileInfo.code.lastIndexOf(carrier, index)
+        if (index === -1 || starts.includes(index)) {
             return
         }
+        starts.push(index)
+        index -= carrier.length
+    }
+    for (const start of starts) {
+        replacement.replace(start, start + carrier.length, name)
+    }
+    replacement.flush()
+}
 
-        let newContent: string
-        const startIndex = this.editStartIndex
-        const originalContent = this.fileInfo.code
-        newContent = originalContent.slice(0, startIndex)
+function getModuleScopeIdentifiers(ts: typeof TS, sourceFile: TS.SourceFile) {
+    const identifiers = new Map<string, TS.Identifier>()
+    for (const statement of sourceFile.statements) {
+        if (ts.isImportDeclaration(statement)) {
+            const importClause = statement.importClause
+            if (!importClause || importClause.isTypeOnly) {
+                continue
+            }
+            if (importClause.name) {
+                identifiers.set(importClause.name.text, importClause.name)
+            }
 
-        for (const item of this.items) {
-            newContent += item.content
+            const namedBindings = importClause.namedBindings
+            if (!namedBindings) {
+                continue
+            }
+            if (ts.isNamespaceImport(namedBindings)) {
+                identifiers.set(namedBindings.name.text, namedBindings.name)
+            } else {
+                for (const element of namedBindings.elements) {
+                    if (!element.isTypeOnly) {
+                        identifiers.set(element.name.text, element.name)
+                    }
+                }
+            }
+            continue
         }
-        newContent += this.fileInfo.code.slice(startIndex)
-        this.updateContent(newContent)
-        this.fileInfo.adjustIndexMap(this)
-
-        for (const item of this.items) {
-            this.insertInfo[this.index] ??= 0
-            this.insertInfo[this.index] += item.content.length
+        if (ts.isImportEqualsDeclaration(statement)) {
+            identifiers.set(statement.name.text, statement.name)
+            continue
         }
-        this.index = -1
-        this.items = []
+        if (ts.isVariableStatement(statement)) {
+            for (const declaration of statement.declarationList.declarations) {
+                collectBindingNames(ts, declaration.name, identifiers)
+            }
+            continue
+        }
+        if (
+            ts.isFunctionDeclaration(statement) ||
+            ts.isClassDeclaration(statement) ||
+            ts.isEnumDeclaration(statement)
+        ) {
+            if (statement.name) {
+                identifiers.set(statement.name.text, statement.name)
+            }
+        }
+    }
+    for (const name of [...identifiers.keys()]) {
+        if (name.startsWith(qingkuaiConstants.PRESERVED_IDPREFIX)) {
+            identifiers.delete(name)
+        }
+    }
+    return identifiers
+}
+
+function collectBindingNames(
+    ts: typeof TS,
+    name: TS.BindingName,
+    identifiers: Map<string, TS.Identifier>
+) {
+    if (ts.isIdentifier(name)) {
+        identifiers.set(name.text, name)
+        return
+    }
+    for (const element of name.elements) {
+        if (!ts.isOmittedExpression(element)) {
+            collectBindingNames(ts, element.name, identifiers)
+        }
     }
 }
 
@@ -627,37 +647,6 @@ function getExportPropertyInfo(ts: typeof TS, node: TS.Node) {
         }
     }
     return undefined
-}
-
-function isMayBeEventType(type: TS.Type): boolean {
-    if (type.isClass()) {
-        return false
-    }
-    if (type.isUnion()) {
-        return type.types.some(item => isMayBeEventType(item))
-    }
-    return !!(type.getCallSignatures().length || type.symbol?.name === "Function")
-}
-
-function isEnumerablePropertyOfGlobalTypes(ts: typeof TS, symbol: TS.Symbol) {
-    if (symbol.declarations?.length !== 1) {
-        return false
-    }
-
-    const declaration = symbol.declarations[0]
-    if (!("name" in declaration)) {
-        return false
-    }
-    switch ((declaration.name as any).kind) {
-        case ts.SyntaxKind.Identifier:
-        case ts.SyntaxKind.StringLiteral:
-        case ts.SyntaxKind.NumericLiteral: {
-            return true
-        }
-        default: {
-            return false
-        }
-    }
 }
 
 // 成员类型是否可视为对象类型：对象，或“对象 | undefined”这类可选成员联合。

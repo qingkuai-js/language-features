@@ -1,26 +1,20 @@
-import { ResolveFilePathParams, type UpdateContentParams } from "../../../../types/communication"
+import type {
+    UpdateContentParams,
+    ResolveFilePathParams,
+    TPICCommonRequestParams
+} from "../../../../types/communication"
 
 import { refreshDiagnostics } from "./diagnostic/refresh"
 import { TP_HANDLERS } from "../../../../shared-util/constant"
 import { tsPluginIpcServer, adapter, projectService } from "../state"
 
-export function attachGetLanguageId() {
-    tsPluginIpcServer.onRequest(TP_HANDLERS.GetLanguageId, (fileName: string) => {
-        const fileInfo = adapter.service.ensureGetQingkuaiFileInfo(fileName)
-        return fileInfo.isTS ? "typescript" : "javascript"
-    })
-}
-export function attachGetComponentInfos() {
-    tsPluginIpcServer.onRequest(TP_HANDLERS.GetComponentInfos, (fileName: string) =>
-        adapter.service.getComponentInfos(fileName)
+export function attachGetCompAttrCompletions() {
+    tsPluginIpcServer.onRequest<TPICCommonRequestParams>(
+        TP_HANDLERS.GetCompAttrCompletions,
+        params => {
+            return adapter.service.getCompAttrCompletions(params)
+        }
     )
-}
-
-export function attachUpdateContent() {
-    tsPluginIpcServer.onRequest<UpdateContentParams>(TP_HANDLERS.UpdateContent, params => {
-        const ret = adapter.service.updateQingkuaiFile(params)
-        return (refreshDiagnostics(false), ret)
-    })
 }
 
 export function attachDocumentManager() {
@@ -41,6 +35,20 @@ export function attachDocumentManager() {
             })
         }
         adapter.service.ensureGetQingkuaiFileInfo(fileName).isOpen = false
+    })
+}
+
+export function attachGetLanguageId() {
+    tsPluginIpcServer.onRequest(TP_HANDLERS.GetLanguageId, (fileName: string) => {
+        const fileInfo = adapter.service.ensureGetQingkuaiFileInfo(fileName)
+        return fileInfo.isTS ? "typescript" : "javascript"
+    })
+}
+
+export function attachUpdateContent() {
+    tsPluginIpcServer.onRequest<UpdateContentParams>(TP_HANDLERS.UpdateContent, params => {
+        const ret = adapter.service.updateQingkuaiFile(params)
+        return (refreshDiagnostics(false), ret)
     })
 }
 

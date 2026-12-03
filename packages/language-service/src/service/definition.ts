@@ -138,13 +138,20 @@ export async function findDefinitions(
                 return breakToFindReferencesDirectly()
             }
 
-            // 组件或其未使用 #slot 指令的直接子元素的标签将 offset 调整为开始标签名
-            if (
-                surroundingNode.componentTag ||
-                (surroundingNode.parent?.componentTag &&
-                    !cr.getTemplateNodeContext(surroundingNode.parent).attributesMap["#slot"])
+            // 结束标签名没有映射到虚拟文件，按标签名内的相对位置映射到开始标签名
+            if (surroundingNode.componentTag) {
+                if (tagNameRanges.start && tagNameRanges.end && offset >= tagNameRanges.end[0]) {
+                    offset = tagNameRanges.start[0] + (offset - tagNameRanges.end[0])
+                }
+            }
+
+            // 组件未使用 #slot 指令的直接子元素的标签将 offset 调整为开始标签名
+            else if (
+                tagNameRanges.start &&
+                surroundingNode.parent?.componentTag &&
+                !cr.getTemplateNodeContext(surroundingNode.parent).attributesMap["#slot"]
             ) {
-                !!tagNameRanges.start && (offset = tagNameRanges.start[0])
+                offset = tagNameRanges.start[0]
             }
         }
     }

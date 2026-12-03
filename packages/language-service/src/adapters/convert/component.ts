@@ -1,100 +1,143 @@
+import type TS from "typescript"
+
 import type { TypescriptAdapter } from "../adapter"
-import type { AdapterPath, TsNormalizedPath, ComponentInfo } from "../../../../../types/common"
+import type { CompAttrCompletionItem } from "../../../../../types/common"
+import type { TPICCommonRequestParams } from "../../../../../types/communication"
 
-import { isInTopScope, walkTsNode } from "../ts-ast"
-import { debugAssert, isQingkuaiFileName, isUndefined } from "../../../../../shared-util/assert"
+import { getNodeAtPositionWithin } from "../ts-ast"
+import { debugAssert } from "../../../../../shared-util/assert"
 
-export function getComponentInfos(adapter: TypescriptAdapter, filePath: TsNormalizedPath) {
-    const sourceFile = adapter?.getDefaultSourceFile(filePath)!
+export function getAndConvertCompAttrCompletions(
+    adapter: TypescriptAdapter,
+    params: TPICCommonRequestParams
+): CompAttrCompletionItem[] | null {
+    const fileInfo = adapter.service.ensureGetQingkuaiFileInfo(params.fileName)
+    const program = adapter.getDefaultProgram(fileInfo.path)!
+    const sourceFile = program?.getSourceFile(params.fileName)!
     if (!debugAssert(sourceFile)) {
-        return []
+        return null
     }
 
-    const project = adapter.getDefaultProject(filePath)
-    const program = project?.getLanguageService().getProgram()
-    const compilerOptions = program?.getCompilerOptions()
-    const dirPath = adapter.path.dir(filePath)
-    const config = adapter.getQingkuaiConfig(filePath)
-    const importedQingkuaiFileNames = new Set<string>()
-    const usedNames = new Set<string>()
-    const componentInfos: ComponentInfo[] = []
+    const node = getNodeAtPositionWithin(sourceFile, params.pos)
+    const options = node && findComponentOptionsObject(adapter.ts, node)
+    if (!options) {
+        return null
+    }
 
-    walkTsNode(sourceFile, node => {
-        if (adapter.ts.isImportDeclaration(node) && isInTopScope(node)) {
-            if (!isUndefined(node.importClause?.name)) {
-                const identifierName = node.importClause.name.text
-                if (adapter.ts.isStringLiteral(node.moduleSpecifier) && compilerOptions) {
-                    const resolvedModules = project?.resolveModuleNameLiterals?.(
-                        [node.moduleSpecifier],
-                        filePath,
-                        undefined,
-                        compilerOptions,
-                        sourceFile,
-                        undefined
-                    )
-                    const resolvedModule = resolvedModules?.[0]?.resolvedModule
-                    if (resolvedModule && isQingkuaiFileName(resolvedModule.resolvedFileName)) {
-                        const absolute = adapter.getNormalizedPath(resolvedModule.resolvedFileName)
-                        const relative = getRelativePathWithStartDot(
-                            adapter.path,
-                            dirPath,
-                            absolute
-                        )
-                        const targetFileInfo = adapter.service.ensureGetQingkuaiFileInfo(absolute)
-                        componentInfos.push({
-                            imported: true,
-                            name: identifierName,
-                            absolutePath: targetFileInfo.path,
-                            relativePath: relative,
-                            slotNames: targetFileInfo.slotNames,
-                            attributes: targetFileInfo.attributes,
-                            type: targetFileInfo.defaultExportTypeStr
-                        })
-                        importedQingkuaiFileNames.add(absolute)
-                        usedNames.add(identifierName)
+    const typeChecker = program.getTypeChecker()
+    const metaType = typeChecker.getContextualType(options)
+    if (
+        !metaType ||
+        metaType.flags & adapter.ts.TypeFlags.Any ||
+        !(metaType.flags & adapter.ts.TypeFlags.Object)
+    ) {
+        return []
+    }
+    return extractCompAttrs(adapter.ts, metaType, sourceFile, typeChecker)
+}
+
+function extractCompAttrs(
+    ts: typeof TS,
+    metaType: TS.Type,
+    sourceFile: TS.SourceFile,
+    typeChecker: TS.TypeChecker
+): CompAttrCompletionItem[] {
+    const kinds = [
+        ["Props", "props"],
+        ["Refs", "refs"]
+    ] as const
+    const attributes: CompAttrCompletionItem[] = []
+    for (const [kind, member] of kinds) {
+        const memberSymbol = typeChecker.getPropertyOfType(metaType, member)
+        if (!memberSymbol) {
+            continue
+        }
+
+        const memberType = typeChecker.getTypeOfSymbolAtLocation(memberSymbol, sourceFile)
+        if (!(memberType.flags & ts.TypeFlags.Object)) {
+            continue
+        }
+
+        for (const property of typeChecker.getPropertiesOfType(memberType)) {
+            const propertyType = typeChecker.getTypeOfSymbolAtLocation(property, sourceFile)
+            const attributeItem: CompAttrCompletionItem = {
+                kind,
+                name: property.name,
+                stringCandidates: [],
+                type: typeChecker.typeToString(propertyType),
+                optional: !!(property.flags & ts.SymbolFlags.Optional),
+                mayBeEvent: kind === "Props" && isMayBeEventType(propertyType),
+                couldBeString: !!(propertyType.flags & ts.TypeFlags.StringLike)
+            }
+            if (propertyType.isUnion()) {
+                propertyType.types.forEach(t => {
+                    if (t.flags & ts.TypeFlags.StringLiteral) {
+                        attributeItem.stringCandidates.push(JSON.parse(typeChecker.typeToString(t)))
                     }
-                }
+                    attributeItem.couldBeString ||= !!(t.flags & ts.TypeFlags.StringLike)
+                })
+            } else if (propertyType.flags & ts.TypeFlags.StringLiteral) {
+                attributeItem.stringCandidates.push(
+                    JSON.parse(typeChecker.typeToString(propertyType))
+                )
+            }
+            if (hasPlainPropertyName(ts, property)) {
+                attributes.push(attributeItem)
+            }
+        }
+    }
+    return attributes
+}
+
+function hasPlainPropertyName(ts: typeof TS, symbol: TS.Symbol) {
+    const declarations = symbol.declarations
+    if (!declarations?.length) {
+        return true
+    }
+    return declarations.some(declaration => {
+        if (!("name" in declaration)) {
+            return false
+        }
+        switch ((declaration.name as any).kind) {
+            case ts.SyntaxKind.Identifier:
+            case ts.SyntaxKind.StringLiteral:
+            case ts.SyntaxKind.NumericLiteral: {
+                return true
+            }
+            default: {
+                return false
             }
         }
     })
-
-    for (const targetFileName of adapter.getDefaultProject(filePath)!.getScriptFileNames()) {
-        const targetFilePath = adapter.getNormalizedPath(targetFileName)
-        if (
-            targetFilePath !== filePath &&
-            isQingkuaiFileName(targetFilePath) &&
-            !importedQingkuaiFileNames.has(targetFilePath)
-        ) {
-            let relativePath = getRelativePathWithStartDot(adapter.path, dirPath, targetFilePath)
-            const targetFileInfo = adapter.service.ensureGetQingkuaiFileInfo(targetFilePath)
-
-            let name = targetFileInfo.componentName
-            if (usedNames.has(name)) {
-                let counter = 1
-                while (usedNames.has((name = `${name}_${counter}`))) {
-                    counter++
-                }
-            }
-            usedNames.add(name)
-
-            if (config?.resolveImportExtension) {
-                relativePath = relativePath.slice(0, -adapter.path.ext(relativePath).length)
-            }
-            componentInfos.push({
-                name,
-                imported: false,
-                relativePath: relativePath,
-                absolutePath: targetFilePath,
-                slotNames: targetFileInfo.slotNames,
-                attributes: targetFileInfo.attributes,
-                type: targetFileInfo.defaultExportTypeStr
-            })
-        }
-    }
-    return componentInfos
 }
 
-function getRelativePathWithStartDot(adapterPath: AdapterPath, from: string, to: string) {
-    const relativePath = adapterPath.relative(from, to)
-    return /\.{1,2}\//.test(relativePath) ? relativePath : `./${relativePath}`
+// 找到 confirmComponent(<tag>)({ ... }) 的选项对象字面量
+function findComponentOptionsObject(ts: typeof TS, node: TS.Node) {
+    for (let current: TS.Node | undefined = node; current;) {
+        const parent: TS.Node | undefined = current.parent
+        if (
+            parent &&
+            ts.isCallExpression(parent) &&
+            ts.isCallExpression(current) &&
+            parent.expression === current
+        ) {
+            const options = parent.arguments[0]
+            if (options && ts.isObjectLiteralExpression(options)) {
+                return options
+            }
+            return undefined
+        }
+        current = parent
+    }
+    return undefined
+}
+
+function isMayBeEventType(type: TS.Type): boolean {
+    if (type.isClass()) {
+        return false
+    }
+    if (type.isUnion()) {
+        return type.types.some(item => isMayBeEventType(item))
+    }
+    return !!(type.getCallSignatures().length || type.symbol?.name === "Function")
 }

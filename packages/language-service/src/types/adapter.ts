@@ -38,6 +38,22 @@ export interface SetStateOptions {
     ts: typeof TS
 }
 
+export interface FileReferenceOptions {
+    recursive?: boolean
+    justOpening?: boolean
+}
+
+export interface FileInsertionItem {
+    content: string
+    sourceRange?: Pair<number>
+}
+
+export interface AutoImportCompletionEntryData {
+    fileName?: string
+    exportName?: string
+    moduleSpecifier?: string
+}
+
 export type LSDiagnostic = TS.Diagnostic & {
     url?: string
     isSourceLoc?: boolean
@@ -66,14 +82,4 @@ export interface AdapterTsProject {
     getScriptVersion?: TS.LanguageServiceHost["getScriptVersion"]
     getScriptSnapshot?: TS.LanguageServiceHost["getScriptSnapshot"]
     resolveModuleNameLiterals?: TS.LanguageServiceHost["resolveModuleNameLiterals"]
-}
-
-export interface FileReferenceOptions {
-    recursive?: boolean
-    justOpening?: boolean
-}
-
-export interface FileEditItem {
-    content: string
-    sourceRange?: Pair<number>
 }

@@ -39,7 +39,7 @@ export interface AdapterPath {
     relative: (from: string, to: string) => string
 }
 
-export interface ComponentAttributeItem {
+export interface CompAttrCompletionItem {
     kind: "Props" | "Refs"
     name: string
     type: string
@@ -49,14 +49,12 @@ export interface ComponentAttributeItem {
     stringCandidates: string[]
 }
 
-export interface ComponentInfo {
+export interface CompTagCompletionItem {
     name: string
-    type: string
-    imported: boolean
     slotNames: string[]
-    relativePath: string
-    absolutePath: string
-    attributes: ComponentAttributeItem[]
+    detail?: string
+    sortText?: string
+    importEdits?: { newText: string; range: Pair<number> }[]
 }
 
 export interface ExtensionConfiguration {

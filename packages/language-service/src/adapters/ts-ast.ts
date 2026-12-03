@@ -123,17 +123,25 @@ export function walkTsNode(node: TS.Node | undefined, callback: (node: TS.Node) 
 
 // 从指定节点中查找指定位置的节点（深度优先遍历）
 export function getNodeAtPositionWithin(node: TS.Node, pos: number): TS.Node | undefined {
-    const [start, len] = [node.getStart(), node.getWidth()]
-    if (pos >= start && pos <= start + len) {
-        for (const child of node.getChildren()) {
-            const foundInChild = getNodeAtPositionWithin(child, pos)
-            if (foundInChild) {
-                return foundInChild
-            }
-        }
-        return node
+    const [start, end] = [node.getStart(), node.getEnd()]
+    if (pos < start || pos > end) {
+        return undefined
     }
-    return undefined
+
+    for (const child of node.getChildren()) {
+        if (child.getStart() > pos) {
+            break
+        }
+        if (child.getEnd() <= pos) {
+            continue
+        }
+        
+        const foundInChild = getNodeAtPositionWithin(child, pos)
+        if (foundInChild) {
+            return foundInChild
+        }
+    }
+    return node
 }
 
 // 判断某个节点是否处于组件函数顶部作用域

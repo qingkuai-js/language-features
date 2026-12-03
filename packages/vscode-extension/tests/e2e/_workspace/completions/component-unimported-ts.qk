@@ -1,0 +1,5 @@
+<lang-ts>
+    let label = "unimported"
+</lang-ts>
+
+AChild

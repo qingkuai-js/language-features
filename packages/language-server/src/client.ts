@@ -4,9 +4,6 @@ import type {
     FindComponentTagRangeParams
 } from "../../../types/communication"
 import type { GeneralFunc } from "../../../types/util"
-import type { ComponentInfo } from "../../../types/common"
-
-import prettier from "prettier"
 
 import { URI } from "vscode-uri"
 import { getCompileResultByPath } from "./compile"
@@ -63,25 +60,6 @@ export async function connectTsServer(params: ConnectToTsServerParams) {
     }
 
     Logger.error(Messages.ConnectTsServerPluginFailed)
-}
-
-export async function getComponentInfos(fileName: string, typePrintWidth = 80) {
-    const componentInfos = await tpic.sendRequest<string, ComponentInfo[]>(
-        TP_HANDLERS.GetComponentInfos,
-        fileName
-    )
-    for (const info of componentInfos) {
-        try {
-            const formatedTypeStr = await prettier.format(info.type, {
-                parser: "babel-ts",
-                printWidth: typePrintWidth
-            })
-            info.type = formatedTypeStr.trim()
-        } catch {
-            Logger.error(`Failed to format type for component: ${info.name}`)
-        }
-    }
-    return componentInfos
 }
 
 function attachClientHandlers() {

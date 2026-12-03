@@ -2,10 +2,12 @@ import type {
     InsertSnippetParams,
     GetCompletionsParms,
     GetCompletionsResult,
-    ResolveCompletionParams
+    ResolveCompletionParams,
+    TPICCommonRequestParams
 } from "../../../../types/communication"
 import type { CompletionItem, CompletionTriggerKind } from "vscode-languageserver"
 import type { CompletionHandler, ResolveCompletionHandler } from "../types/handlers"
+import type { CompTagCompletionItem, CompAttrCompletionItem } from "../../../../types/common"
 
 import {
     doComplete,
@@ -13,7 +15,6 @@ import {
     resolveScriptBlockCompletion
 } from "qingkuai-language-service"
 import { isString } from "../../../../shared-util/assert"
-import { getComponentInfos as _getComponentInfos } from "../client"
 import { getCompileResult, getCompileResultByPath } from "../compile"
 import { LS_HANDLERS, TP_HANDLERS } from "../../../../shared-util/constant"
 import { tpic, documents, connection, projectKind, isTestingEnv } from "../state"
@@ -27,10 +28,6 @@ export const complete: CompletionHandler = async ({ textDocument, position, cont
     const offset = document.offsetAt(position)
     const cr = await getCompileResult(document)
     const trigger = context?.triggerCharacter || ""
-
-    const getComponentInfos = (fileName: string) => {
-        return _getComponentInfos(fileName, 30)
-    }
 
     // 在客户端指定文档中插入代码片段
     const insertSnippetOfDocument = (snippet: string | InsertSnippetParams) => {
@@ -48,7 +45,8 @@ export const complete: CompletionHandler = async ({ textDocument, position, cont
         isTestingEnv,
         projectKind,
         insertSnippetOfDocument,
-        getComponentInfos,
+        getCompTagCompletions,
+        getCompAttrCompletions,
         getScriptCompletions,
         context?.triggerKind
     )
@@ -62,6 +60,23 @@ export const resolveCompletion: ResolveCompletionHandler = async (item, token) =
         item,
         getCompileResultByPath,
         getScriptCompletionDetail
+    )
+}
+
+async function getCompTagCompletions(fileName: string): Promise<CompTagCompletionItem[]> {
+    return await tpic.sendRequest<string, CompTagCompletionItem[]>(
+        TP_HANDLERS.GetCompTagCompletions,
+        fileName
+    )
+}
+
+async function getCompAttrCompletions(fileName: string, pos: number) {
+    return await tpic.sendRequest<TPICCommonRequestParams, CompAttrCompletionItem[] | null>(
+        TP_HANDLERS.GetCompAttrCompletions,
+        {
+            pos,
+            fileName
+        }
     )
 }
 

@@ -1,12 +1,14 @@
 import type {
     CompileResult,
     GetVscodeRangeFunc,
-    ComponentAttributeItem
+    CompTagCompletionItem,
+    CompAttrCompletionItem
 } from "../../../../../types/common"
 import type {
     InsertSnippetFunc,
-    GetComponentInfosFunc,
-    GetScriptCompletionsFunc
+    GetScriptCompletionsFunc,
+    GetCompTagCompletionsFunc,
+    GetCompAttrCompletionsFunc
 } from "../../types/service"
 import {
     Range,
@@ -19,7 +21,6 @@ import type {
     InsertSnippetParams,
     GetClientLanguageConfigResult
 } from "../../../../../types/communication"
-import type { ComponentInfo } from "../../../../../types/common"
 import type { CompletionTriggerKind } from "vscode-languageserver"
 import type { HTMLElementDataAttributeItem } from "../../types/data"
 import type { ProjectKind } from "../../../../../shared-util/constant"
@@ -51,7 +52,8 @@ import {
     emmetTagNameRE,
     nonWhitespaceRE,
     inEntityCharacterRE,
-    completeEntityCharacterRE
+    completeEntityCharacterRE,
+    CompletionImportTextEditRE
 } from "../../regular"
 import { QingkuaiCommands } from "../../enums"
 import { isPositionEqual } from "../../util/sundry"
@@ -75,7 +77,8 @@ export async function doComplete(
     isTestingEnv: boolean,
     projectKind: ProjectKind,
     insertSnippet: InsertSnippetFunc,
-    getComponentInfos: GetComponentInfosFunc,
+    getCompTagCompletions: GetCompTagCompletionsFunc,
+    getCompAttrCompletions: GetCompAttrCompletionsFunc,
     getScriptCompletions: GetScriptCompletionsFunc,
     triggerKind: CompletionTriggerKind | undefined
 ): Promise<CompletionList | CompletionItem[] | null> {
@@ -141,7 +144,6 @@ export async function doComplete(
 
     // 文本节点范围内触发emmet、实体字符及自定义标签补全建议
     // 如果父节点结束标签未闭合且前两个字符为</，则自动闭合结束标签
-    const componentInfos = await getComponentInfos(cr.filePath)
     if (isEmptyString(surroundingNode.tag)) {
         if (
             !isNull(surroundingNode.parent) &&
@@ -151,6 +153,7 @@ export async function doComplete(
             return (insertSnippet(`${surroundingNode.parent.tag}>`), null)
         }
 
+        const componentTagCompletions = await getCompTagCompletions(cr.filePath)
         const completions = [
             ...doCharacterEntityComplete(cr.getVscodeRange, source, offset),
             ...(await doCustomTagComplete(
@@ -159,7 +162,7 @@ export async function doComplete(
                 surroundingNode,
                 projectKind,
                 config,
-                componentInfos
+                componentTagCompletions
             ))
         ]
 
@@ -173,7 +176,7 @@ export async function doComplete(
                     surroundingNode,
                     projectKind,
                     config,
-                    componentInfos
+                    componentTagCompletions
                 ))
             )
         }
@@ -200,7 +203,7 @@ export async function doComplete(
             surroundingNode,
             projectKind,
             config,
-            componentInfos
+            await getCompTagCompletions(cr.filePath)
         )
     }
 
@@ -228,10 +231,13 @@ export async function doComplete(
     const nameStartIndex = surroundingAttribute?.name.loc.start.index || offset
     const valueStartIndex = surroundingAttribute?.value.loc.start.index ?? Infinity
 
-    // 当前节点若是组件，则找到它的属性信息
-    const componentAttributes = componentInfos.find(info => {
-        return info.name === surroundingNode.componentTag
-    })?.attributes
+    // 当前节点若是组件，则解析它的属性信息（支持成员表达式组件标签）
+    const componentAttrCompletions = surroundingNode.componentTag
+        ? ((await getCompAttrCompletions(
+              cr.filePath,
+              cr.getInterIndex(surroundingNode.loc.start.index + 1)
+          )) ?? undefined)
+        : undefined
 
     let hasValue = valueStartIndex !== Infinity && valueStartIndex !== -1
 
@@ -262,8 +268,8 @@ export async function doComplete(
         }
         if (!isInterpolation) {
             let shouldRetriggerSuggest = false
-            if (componentAttributes) {
-                const foundAttr = componentAttributes.find(attr => {
+            if (componentAttrCompletions) {
+                const foundAttr = componentAttrCompletions.find(attr => {
                     return attr.name === attrName
                 })
                 shouldRetriggerSuggest = !!foundAttr?.stringCandidates.length
@@ -297,8 +303,8 @@ export async function doComplete(
             }
 
             // 当组件属性值为字符串字面量类型或字符串字面量联合类型时返回属性值建议
-            if (componentAttributes) {
-                const foundAttr = componentAttributes.find(attr => {
+            if (componentAttrCompletions) {
+                const foundAttr = componentAttrCompletions.find(attr => {
                     return attr.name === attrName
                 })
                 return (foundAttr?.stringCandidates || []).map(candidate => {
@@ -325,14 +331,13 @@ export async function doComplete(
         const normalQuote = prettierConfig?.singleQuote ? "'" : '"'
         const nameRange = cr.getVscodeRange(nameStartIndex, nameEndIndex)
         const useKebab =
-            attrName.includes("-") ||
-            prettierConfig?.componentAttributeFormatPreference === "kebab"
+            attrName.includes("-") || prettierConfig?.componentAttributeFormatPreference === "kebab"
 
         // 返回引用属性补全建议
         if (!isTestingEnv && nameFirstChar === "&") {
             if (surroundingNode.componentTag) {
                 return doComponentAttributeNameComplete(
-                    componentAttributes,
+                    componentAttrCompletions,
                     surroundingAttribute,
                     surroundingNode,
                     normalQuote,
@@ -349,7 +354,7 @@ export async function doComplete(
         if (nameFirstChar === "@") {
             if (!isTestingEnv && surroundingNode.componentTag) {
                 return doComponentAttributeNameComplete(
-                    componentAttributes,
+                    componentAttrCompletions,
                     surroundingAttribute,
                     surroundingNode,
                     normalQuote,
@@ -392,7 +397,7 @@ export async function doComplete(
 
         if (!isTestingEnv && surroundingNode.componentTag && nameFirstChar !== "#") {
             return doComponentAttributeNameComplete(
-                componentAttributes,
+                componentAttrCompletions,
                 surroundingAttribute,
                 surroundingNode,
                 normalQuote,
@@ -425,7 +430,7 @@ function doStyleBlockComplete(cr: CompileResult, offset: number) {
     )
     const styleDocumentOffset = document.offsetAt(position)
     const surroundingNode = findStyleSheetNodeAt(styleSheet, styleDocumentOffset)
-    for (let currentNode = surroundingNode; currentNode; ) {
+    for (let currentNode = surroundingNode; currentNode;) {
         if (/** AttributeSelector */ 18 === currentNode.type) {
             const startPosition = document.positionAt(surroundingNode.offset)
             const endPosition = document.positionAt(surroundingNode.offset + surroundingNode.length)
@@ -489,7 +494,7 @@ async function doCustomTagComplete(
     node: TemplateNode,
     projectKind: ProjectKind,
     config: GetClientLanguageConfigResult,
-    componentInfos: ComponentInfo[]
+    componentEntries: CompTagCompletionItem[]
 ) {
     const ret: CompletionItem[] = []
     const source = cr.document.getText()
@@ -566,54 +571,42 @@ async function doCustomTagComplete(
             })
         })
 
-        // 上下文中以大写开头的标识符提示为组件标签
-        Object.keys(cr.getTemplateNodeContext(node).contextIdentifiers).forEach(identifier => {
-            if (!/^[A-Z]/.test(identifier)) {
-                return
-            }
-            const tag = useKebab ? util.camel2Kebab(identifier) : identifier
-            ret.push({
-                label: tag,
-                insertTextFormat: InsertTextFormat.Snippet,
-                textEdit: {
-                    range,
-                    newText: (startWithLT ? "" : "<") + tag + (startWithLT ? "" : `>$0</${tag}>`)
-                }
-            })
-        })
-
-        for (const item of componentInfos) {
-            let detail: string | undefined = undefined
+        for (const entry of componentEntries) {
             let additionalTextEdits: TextEdit[] | undefined = undefined
-            if (!item.imported) {
-                const addImportIndex = Math.max(0, cr.scriptDescriptor.loc.start.index)
-                additionalTextEdits = [
-                    {
-                        range: cr.getVscodeRange(addImportIndex),
-                        newText: formatImportStatement(
-                            `import ${item.name} from ${JSON.stringify(item.relativePath)}`,
+            if (entry.importEdits?.length) {
+                for (const edit of entry.importEdits) {
+                    if (CompletionImportTextEditRE.test(edit.newText)) {
+                        const addImportIndex = Math.max(0, cr.scriptDescriptor.loc.start.index)
+                        edit.range = [addImportIndex, addImportIndex]
+                        edit.newText = formatImportStatement(
+                            edit.newText.trim(),
                             source,
-                            [addImportIndex, addImportIndex],
+                            edit.range,
                             projectKind,
                             config!.prettierConfig
                         )
                     }
-                ]
-                detail = `Add import from "${item.relativePath}"\n\n(property): default: ${item.type}`
+                    ;(additionalTextEdits ??= []).push({
+                        newText: edit.newText,
+                        range: cr.getVscodeRange(...edit.range)
+                    })
+                }
             }
 
-            const tag = useKebab ? util.camel2Kebab(item.name, false) : item.name
+            const tag = useKebab ? util.camel2Kebab(entry.name, false) : entry.name
             ret.push({
                 textEdit: {
                     range,
                     newText:
                         (startWithLT ? "" : "<") +
                         tag +
-                        (startWithLT ? "" : item.slotNames.length ? `>$0</${tag}>` : ` $0 />`)
+                        (startWithLT ? "" : entry.slotNames.length ? `>$0</${tag}>` : ` $0 />`)
                 },
-                detail,
                 label: tag,
+                filterText: tag,
                 additionalTextEdits,
+                detail: entry.detail,
+                sortText: entry.sortText,
                 insertTextFormat: InsertTextFormat.Snippet
             })
         }
@@ -676,7 +669,7 @@ function doAttributeValueComplete(tag: string, attrName: string, range: Range) {
     return null
 }
 function doComponentAttributeNameComplete(
-    componentAttributes: ComponentAttributeItem[] | undefined,
+    componentAttributes: CompAttrCompletionItem[] | undefined,
     surroundingAttribute: TemplateAttribute | undefined,
     node: TemplateNode,
     normalQuote: string,

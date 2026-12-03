@@ -1,0 +1,5 @@
+<lang-js>
+    import ComponentAttrsChild from "./component-attrs-child.qk"
+</lang-js>
+
+<ComponentAttrsChild ></ComponentAttrsChild>

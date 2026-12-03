@@ -5,8 +5,8 @@ import type { AdapterPath, TsPluginQingkuaiConfig } from "../../../../types/comm
 import type { AdapterTsProject, ResolveModuleNameLiteralsFunc } from "../types/adapter"
 
 import {
-    proxyGetCompletionEntryDetailsToConvert,
-    proxyGetCompletionsAtPositionToConvert
+    proxyGetCompletionsAtPositionToConvert,
+    proxyGetCompletionEntryDetailsToConvert
 } from "./convert/completion"
 import {
     proxyGetDefinitionAndBoundSpanToConvert,

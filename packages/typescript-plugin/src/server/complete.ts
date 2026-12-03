@@ -3,6 +3,7 @@ import type {
     GetCompletionsResult,
     ResolveCompletionParams
 } from "../../../../types/communication"
+import type { CompTagCompletionItem } from "../../../../types/common"
 import type { ScriptCompletionDetail } from "qingkuai-language-service"
 
 import { adapter, tsPluginIpcServer } from "../state"
@@ -17,5 +18,10 @@ export function attachGetCompletion() {
     tsPluginIpcServer.onRequest<ResolveCompletionParams, ScriptCompletionDetail | null>(
         TP_HANDLERS.ResolveCompletionItem,
         params => adapter.service.getCompletionDetail(params)
+    )
+
+    tsPluginIpcServer.onRequest<string, CompTagCompletionItem[]>(
+        TP_HANDLERS.GetCompTagCompletions,
+        fileName => adapter.service.getCompTagCompletions(fileName)
     )
 }

@@ -1,0 +1,5 @@
+<lang-js>
+    import { ReexportKid } from "./reexport-ui"
+</lang-js>
+
+<ReexportKid></ReexportKid>

@@ -1,0 +1,5 @@
+<lang-js>
+    import ComponentJsChild from "./component-js-child.qk"
+</lang-js>
+
+<ComponentJsChild></ComponentJsChild>

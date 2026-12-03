@@ -19,8 +19,9 @@ import type {
     Pair,
     MaybePromise,
     CompileResult,
-    ComponentInfo,
     QingkuaiConfiguration,
+    CompTagCompletionItem,
+    CompAttrCompletionItem,
     TsPluginQingkuaiConfig
 } from "../../../../types/common"
 import type { QingkuaiFileInfo } from "../adapters/file"
@@ -99,6 +100,11 @@ export type GetScriptHoverFunc = (
     pos: number
 ) => MaybePromise<HoverTipResult | null>
 
+export type GetCompAttrCompletionsFunc = (
+    fileName: string,
+    pos: number
+) => MaybePromise<CompAttrCompletionItem[] | null>
+
 export type GetScriptBlockSignatureFunc = (
     fileName: string,
     pos: number,
@@ -167,9 +173,9 @@ export type GetFormattingOptionsFunc = (fileName: string) => TS.FormatCodeSettin
 export type ShowReferencesCommandParams = QingkuaiCommandTypes.ShowReferencesParams
 export type CompileIntermidiateFunc = (path: string) => CompileIntermediateResult
 export type GetCssConfigFunc = (uri: string) => MaybePromise<HoverSettings | undefined>
-export type GetComponentInfosFunc = (fileName: string) => MaybePromise<ComponentInfo[]>
 export type ResolveFilePathFunc = (cr: CompileResult, path: string) => MaybePromise<string>
 export type GetScriptNavTreeFunc = (fileName: string) => MaybePromise<TS.NavigationTree | null>
+export type GetCompTagCompletionsFunc = (fileName: string) => MaybePromise<CompTagCompletionItem[]>
 export type UpdateQingkuaiFileContentFunc = (fileInfo: QingkuaiFileInfo, newContent: string) => void
 export type GetScriptDiagnosticsFunc = (fileName: string) => MaybePromise<GetDiagnosticResultItem[]>
 export type GetScriptInlayHintsFunc = (fileName: string) => MaybePromise<GetInlayHintResultItem[]>

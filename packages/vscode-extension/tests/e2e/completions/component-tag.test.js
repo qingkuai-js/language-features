@@ -116,4 +116,51 @@ describe("completions/component-tag", function () {
             "the embedded script block should contain the auto import statement"
         )
     })
+
+    it("unimported component import edit goes into the existing lang-ts block", async function () {
+        const doc = await openFixture("completions", "component-unimported-ts.qk")
+        const pos = posOf(doc, "AChild", 1, -1)
+
+        const hit = await eventually(
+            async () => {
+                const list = await vscode.commands.executeCommand(
+                    "vscode.executeCompletionItemProvider",
+                    doc.uri,
+                    pos
+                )
+                const item = list.items.find(
+                    i => labelOf(i) === "AChild" && (i.additionalTextEdits || []).length > 0
+                )
+                nodeAssert.ok(
+                    item,
+                    `component completions should include 'AChild' with an auto-import edit, got: ${JSON.stringify(list.items.map(labelOf))}`
+                )
+                return item
+            },
+            { message: "workspace component index readiness timeout" }
+        )
+
+        const edit = new vscode.WorkspaceEdit()
+        const rawRange = hit.range || hit.textEdit?.range || hit.textEdit?.replace
+        const mainText = typeof hit.insertText === "string" ? hit.insertText : hit.insertText?.value
+        if (mainText && rawRange) {
+            const mainRange = Array.isArray(rawRange) ? rawRange[rawRange.length - 1] : rawRange
+            edit.replace(doc.uri, mainRange, mainText)
+        }
+        for (const extra of hit.additionalTextEdits || []) {
+            edit.replace(doc.uri, extra.range, extra.newText)
+        }
+        nodeAssert.ok(await vscode.workspace.applyEdit(edit), "acceptance edit should apply")
+
+        const text = doc.getText()
+        nodeAssert.ok(
+            !/<lang-js>/.test(text),
+            `should not insert a lang-js block, got: ${JSON.stringify(text)}`
+        )
+        nodeAssert.match(
+            text,
+            /<lang-ts>[\s\S]*import AChild from "\.\/a-child(?:\.qk)?"[\s\S]*<\/lang-ts>/,
+            "the auto import statement should be inserted into the existing lang-ts block"
+        )
+    })
 })

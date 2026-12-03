@@ -1,0 +1,5 @@
+<lang-js>
+    let value = reactive("child")
+</lang-js>
+
+<slot name="main" !label={value}></slot>
