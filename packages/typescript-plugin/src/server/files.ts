@@ -47,6 +47,18 @@ export function attachGetLanguageId() {
 
 export function attachUpdateContent() {
     tsPluginIpcServer.onRequest<UpdateContentParams>(TP_HANDLERS.UpdateContent, params => {
+        const previous = adapter.qingkuaiFileInfos.get(adapter.getNormalizedPath(params.fileName))
+
+        // 如果语言类型发生变化，清空所有持有该文件的项目语义缓存，让旧 SourceFile 的引用归零后再按新 kind 解析
+        if (previous && previous.isTS !== params.isTS) {
+            const scriptInfo = projectService.getScriptInfo(params.fileName)
+            if (!scriptInfo) {
+                return
+            }
+            for (const project of scriptInfo.containingProjects) {
+                ;(projectService as any).clearSemanticCache?.(project)
+            }
+        }
         const ret = adapter.service.updateQingkuaiFile(params)
         return (refreshDiagnostics(false), ret)
     })

@@ -21,6 +21,7 @@ import type {
     ResolveFilePathParams
 } from "../../../../types/communication"
 import type { QingkuaiFileInfo } from "./file"
+import type { Getter } from "../../../../types/util"
 import type { Logger } from "../../../../shared-util/log"
 import type { AdapterFS, AdapterPath, TsNormalizedPath } from "../../../../types/common"
 
@@ -49,6 +50,8 @@ import { getAndConvertPrepareRenameLocation, getAndConvertRenameLocations } from
 
 export class TypescriptAdapter {
     private initialized = false
+    private hostCallbackDepth = 0
+    private pendingTypeConfirmations = new Set<QingkuaiFileInfo>()
 
     public service = new AdapterService(this)
     public qingkuaiFileInfos = new Map<TsNormalizedPath, QingkuaiFileInfo>()
@@ -75,7 +78,7 @@ export class TypescriptAdapter {
         }
         for (const [_, fileInfo] of this.qingkuaiFileInfos) {
             if (!fileInfo.typesConfirmed) {
-                confirmTypesForCompileResultWithAdapter(this, fileInfo)
+                this.confirmTypes(fileInfo)
             }
         }
         this.initialized = true
@@ -86,6 +89,26 @@ export class TypescriptAdapter {
             // @ts-expect-error: access private method
             project.markAsDirty?.()
         })
+    }
+
+    // 在 host 回调中运行指定函数，确保在回调结束后再进行类型确认
+    runInHostCallback<T>(callback: Getter<T>): T {
+        this.hostCallbackDepth++
+        try {
+            return callback()
+        } finally {
+            if (--this.hostCallbackDepth === 0 && this.pendingTypeConfirmations.size) {
+                queueMicrotask(() => this.flushPendingTypeConfirmations())
+            }
+        }
+    }
+
+    confirmTypes(fileInfo: QingkuaiFileInfo) {
+        if (this.hostCallbackDepth) {
+            this.pendingTypeConfirmations.add(fileInfo)
+            return
+        }
+        confirmTypesForCompileResultWithAdapter(this, fileInfo)
     }
 
     forEachProject(callback: (project: TS.server.Project) => void) {
@@ -114,6 +137,23 @@ export class TypescriptAdapter {
 
     getDefaultProject(path: TsNormalizedPath) {
         return this.projectService.getDefaultProjectForFile(path, false)
+    }
+
+    private flushPendingTypeConfirmations() {
+        const pending = this.pendingTypeConfirmations
+        this.pendingTypeConfirmations = new Set()
+        for (const fileInfo of pending) {
+            if (
+                !fileInfo.typesConfirmed &&
+                this.qingkuaiFileInfos.get(fileInfo.path) === fileInfo
+            ) {
+                try {
+                    this.confirmTypes(fileInfo)
+                } catch (error) {
+                    this.logger.error(`Failed to confirm types of ${fileInfo.path}: ${error}`)
+                }
+            }
+        }
     }
 }
 
@@ -174,6 +214,10 @@ class AdapterService {
         )
     }
 
+    confirmTypes(fileInfo: QingkuaiFileInfo) {
+        this.adapter.confirmTypes(fileInfo)
+    }
+
     createLocationConvertor(fileName: string) {
         return new LocationConvertor(this.adapter, fileName)
     }
@@ -228,10 +272,6 @@ class AdapterService {
 
     getRenameLocations(params: TPICCommonRequestParams) {
         return getAndConvertRenameLocations(this.adapter, params)
-    }
-
-    confirmTypes(fileInfo: QingkuaiFileInfo) {
-        confirmTypesForCompileResultWithAdapter(this.adapter, fileInfo)
     }
 
     getAndConvertPrepareRenameLocation(params: TPICCommonRequestParams) {
