@@ -20,29 +20,27 @@ export async function getCodeLens(
     getCodeLensConfig: GetCodeLensConfigFunc
 ): Promise<CodeLens[] | null> {
     const tsNavigationTree = await getScriptNavTree(cr.filePath)
-    if (!tsNavigationTree?.childItems?.length) {
-        return null
-    }
-
     const codeLenses: CodeLens[] = []
     const codeLensConfig = await getCodeLensConfig(cr.uri, cr.scriptLanguageId)
-    ;(function walkTsNavigationTree(navigation: TS.NavigationTree, parent?: TS.NavigationTree) {
-        getCodeLensTypesForNavigationTree(codeLensConfig, navigation, parent).forEach(type => {
-            const range = getVscodeRangeOfTsNavigationTree(navigation, cr)
-            if (range) {
-                codeLenses.push({
-                    range,
-                    data: {
-                        type,
-                        fileName: cr.filePath,
-                        position: range.start,
-                        interIndex: cr.getInterIndex(cr.document.offsetAt(range.start))
-                    } satisfies CodeLensData
-                })
-            }
-        })
-        navigation.childItems?.forEach(child => walkTsNavigationTree(child, navigation))
-    })(tsNavigationTree)
+    if (tsNavigationTree?.childItems?.length) {
+        ;(function walkTsNavigationTree(navigation: TS.NavigationTree, parent?: TS.NavigationTree) {
+            getCodeLensTypesForNavigationTree(codeLensConfig, navigation, parent).forEach(type => {
+                const range = getVscodeRangeOfTsNavigationTree(navigation, cr)
+                if (range) {
+                    codeLenses.push({
+                        range,
+                        data: {
+                            type,
+                            fileName: cr.filePath,
+                            position: range.start,
+                            interIndex: cr.getInterIndex(cr.document.offsetAt(range.start))
+                        } satisfies CodeLensData
+                    })
+                }
+            })
+            navigation.childItems?.forEach(child => walkTsNavigationTree(child, navigation))
+        })(tsNavigationTree)
+    }
 
     if (
         cr.scriptDescriptor.existing &&
