@@ -435,9 +435,9 @@ export function confirmTypesForCompileResult(
 
                 const contextParameterDecl =
                     contextParameter?.valueDeclaration ?? contextParameter?.declarations?.[0]
-                if (!isRestParameter(contextParameterDecl)) {
+                if (contextParameter && !isRestParameter(contextParameterDecl)) {
                     contextType = typeChecker.getNonNullableType(
-                        typeChecker.getTypeOfSymbolAtLocation(contextParameter!, sourceFile)
+                        typeChecker.getTypeOfSymbolAtLocation(contextParameter, sourceFile)
                     )
                 }
                 if (!contextType || !(contextType.flags & ts.TypeFlags.Object)) {
