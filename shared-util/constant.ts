@@ -62,8 +62,8 @@ export enum TP_HANDLERS {
     WaitForTSCommand = "waitForTypescriptCommand",
     FindComponentTagRange = "findComponentTagRange",
     ResolveCompletionItem = "resolveCompletionItem",
-    GetCompTagCompletions = "getCompTagCompletions",
-    GetCompAttrCompletions = "getCompAttrCompletions",
+    GetAttributeCompletions = "getAttributeCompletions",
+    GetComponentTagCompletions = "getComponentTagCompletions",
     Retransmission = "retransmissionToQingkuaiLanguageServer"
 }
 

@@ -7,8 +7,8 @@ export type {
     CompileResult,
     PromiseWithState,
     QingkuaiConfiguration,
-    CompTagCompletionItem,
-    CompAttrCompletionItem
+    AttributeCompletionItem,
+    ComponentTagCompletionItem
 } from "../../../types/common"
 
 export type {
@@ -27,14 +27,14 @@ export type {
     FindScriptReferencesFunc,
     GetScriptDiagnosticsFunc,
     GetScriptCompletionsFunc,
-    GetCompTagCompletionsFunc,
     FindScriptDefinitionsFunc,
-    GetCompAttrCompletionsFunc,
+    GetAttributeCompletionsFunc,
     HandleConfigParsingMessage,
     GetScriptBlockSignatureFunc,
     GetScriptImplementationsFunc,
     FindScriptTypeDefinitionsFunc,
     GetScriptCompletionDetailFunc,
+    GetComponentTagCompletionsFunc,
     PrepareRenameInScriptBlockFunc
 } from "./types/service"
 

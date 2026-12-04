@@ -7,7 +7,7 @@ import type {
 } from "../../../../types/communication"
 import type { CompletionItem, CompletionTriggerKind } from "vscode-languageserver"
 import type { CompletionHandler, ResolveCompletionHandler } from "../types/handlers"
-import type { CompTagCompletionItem, CompAttrCompletionItem } from "../../../../types/common"
+import type { ComponentTagCompletionItem, AttributeCompletionItem } from "../../../../types/common"
 
 import {
     doComplete,
@@ -49,8 +49,8 @@ export const complete: CompletionHandler = async ({ textDocument, position, cont
         isTestingEnv,
         projectKind,
         insertSnippetOfDocument,
-        getCompTagCompletions,
-        getCompAttrCompletions,
+        getComponentTagCompletions,
+        getAttributeCompletions,
         getScriptCompletions,
         context?.triggerKind
     )
@@ -67,16 +67,16 @@ export const resolveCompletion: ResolveCompletionHandler = async (item, token) =
     )
 }
 
-async function getCompTagCompletions(fileName: string): Promise<CompTagCompletionItem[]> {
-    return await tpic.sendRequest<string, CompTagCompletionItem[]>(
-        TP_HANDLERS.GetCompTagCompletions,
+async function getComponentTagCompletions(fileName: string): Promise<ComponentTagCompletionItem[]> {
+    return await tpic.sendRequest<string, ComponentTagCompletionItem[]>(
+        TP_HANDLERS.GetComponentTagCompletions,
         fileName
     )
 }
 
-async function getCompAttrCompletions(fileName: string, pos: number) {
-    return await tpic.sendRequest<TPICCommonRequestParams, CompAttrCompletionItem[] | null>(
-        TP_HANDLERS.GetCompAttrCompletions,
+async function getAttributeCompletions(fileName: string, pos: number) {
+    return await tpic.sendRequest<TPICCommonRequestParams, AttributeCompletionItem[] | null>(
+        TP_HANDLERS.GetAttributeCompletions,
         {
             pos,
             fileName

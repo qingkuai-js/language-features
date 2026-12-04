@@ -1,0 +1,9 @@
+<lang-ts>
+    interface Meta<T extends string> {
+        slots: {
+            main: (context: { value: T }) => void
+        }
+    }
+</lang-ts>
+
+<slot name="footer"></slot>

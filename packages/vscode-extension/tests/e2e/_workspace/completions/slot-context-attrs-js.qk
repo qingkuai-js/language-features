@@ -1,0 +1,10 @@
+<lang-js>
+    /**
+     * @typedef {Object} Meta
+     * @property {Object} slots
+     * @property {(context: { foo: string; active: boolean }) => void} slots.main
+     */
+    let slotTitle = "A"
+</lang-js>
+
+<slot name="main" !foo={slotTitle}></slot>

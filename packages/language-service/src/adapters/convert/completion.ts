@@ -9,7 +9,7 @@ import type {
 } from "../../../../../types/communication"
 import type { TypescriptAdapter } from "../adapter"
 import type { ScriptCompletionDetail, TextEditWithPosRange } from "../../types/service"
-import type { CompTagCompletionItem, TsNormalizedPath } from "../../../../../types/common"
+import type { ComponentTagCompletionItem, TsNormalizedPath } from "../../../../../types/common"
 
 import {
     LSU_AND_DOT,
@@ -63,10 +63,10 @@ export function getAndConvertCompletionInfo(
     return { ...completionRes, entries: convertedEntries }
 }
 
-export function getAndConvertCompTagCompletions(
+export function getAndConvertComponentTagCompletions(
     adapter: TypescriptAdapter,
     fileName: string
-): CompTagCompletionItem[] {
+): ComponentTagCompletionItem[] {
     const filePath = adapter.getNormalizedPath(fileName)
     const languageService = adapter.getDefaultLanguageService(filePath)
     const program = adapter.getDefaultProgram(filePath)
@@ -90,7 +90,7 @@ export function getAndConvertCompTagCompletions(
         return []
     }
 
-    const items: CompTagCompletionItem[] = []
+    const items: ComponentTagCompletionItem[] = []
     const typeChecker = program.getTypeChecker()
     const resolveImportExtension = adapter.getQingkuaiConfig(filePath)?.resolveImportExtension
     for (const entry of completionRes.entries) {
@@ -108,7 +108,7 @@ export function getAndConvertCompTagCompletions(
         }
 
         const targetFileInfo = adapter.service.ensureGetQingkuaiFileInfo(targetFilePath)
-        const item: CompTagCompletionItem = {
+        const item: ComponentTagCompletionItem = {
             name: entry.name,
             sortText: entry.sortText,
             slotNames: targetFileInfo.slotNames

@@ -1,0 +1,9 @@
+<lang-ts>
+    interface Meta {
+        slots: {
+            [name: string]: (context: { value: number }) => void
+        }
+    }
+</lang-ts>
+
+<slot name="anything" !value={1}></slot>

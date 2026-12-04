@@ -39,8 +39,8 @@ export interface AdapterPath {
     relative: (from: string, to: string) => string
 }
 
-export interface CompAttrCompletionItem {
-    kind: "Props" | "Refs"
+export interface AttributeCompletionItem {
+    kind: "Props" | "Refs" | "Slots"
     name: string
     type: string
     optional: boolean
@@ -49,7 +49,7 @@ export interface CompAttrCompletionItem {
     stringCandidates: string[]
 }
 
-export interface CompTagCompletionItem {
+export interface ComponentTagCompletionItem {
     name: string
     slotNames: string[]
     detail?: string

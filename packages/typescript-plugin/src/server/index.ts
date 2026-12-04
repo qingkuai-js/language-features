@@ -4,7 +4,7 @@ import {
     attachGetProjectKind,
     attachDocumentManager,
     attachResolveFilePath,
-    attachGetCompAttrCompletions
+    attachGetAttributeCompletions
 } from "./files"
 import { attachHoverTip } from "./hover"
 import { attachWaitCommand } from "./command"
@@ -42,6 +42,6 @@ export function attachLanguageServerIPCHandlers() {
         attachGetNavigationTree,
         attachRefreshDiagnostic,
         attachFindImplementation,
-        attachGetCompAttrCompletions
+        attachGetAttributeCompletions
     ])
 }

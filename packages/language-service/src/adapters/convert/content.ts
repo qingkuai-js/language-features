@@ -1,6 +1,12 @@
 import type TS from "typescript"
 
-import type { MetaType, ExtractedSlotName, ExtractedSlotContext } from "../../types/adapter"
+import type {
+    MetaType,
+    ExtractedSlotName,
+    ExtractedSlotOutlet,
+    ExtractedSlotContext,
+    ExtractedSlotDeclaration
+} from "../../types/adapter"
 import type { QingkuaiFileInfo } from "../file"
 import type { TypescriptAdapter } from "../adapter"
 import type { Logger } from "../../../../../shared-util/log"
@@ -8,10 +14,14 @@ import type { Getter, Setter } from "../../../../../types/util"
 import type { Pair, AdapterPath } from "../../../../../types/common"
 
 import {
+    InvalidMetaSlot,
     UnknownMetaMember,
+    UndeclaredMetaSlot,
     BadExternalMetaType,
     TypeExportNotAllowed,
-    MetaOrMemberNonObjectTs
+    MissingMetaSlotOutlet,
+    MetaOrMemberNonObjectTs,
+    ReservedMetaSlotContextName
 } from "../../messages/error"
 import {
     ComponentNameConflict,
@@ -20,12 +30,13 @@ import {
 } from "../../messages/warn"
 import { setState, ts as stateTs } from "../state"
 import { FileInsertion, FileReplacement } from "../file"
-import { isUndefined } from "../../../../../shared-util/assert"
+import { stringify } from "../../../../../shared-util/sundry"
 import { getComponentNameFromFilePath } from "../../util/qingkuai"
 import { isIndexesInvalid } from "../../../../../shared-util/qingkuai"
+import { isNumber, isUndefined } from "../../../../../shared-util/assert"
 import { META_TYPE_ID, META_MEMBER_IDS, LSU_AND_DOT } from "../../constants"
-import { isInTopScope, walkTsNode, isComponentFuncReturns } from "../ts-ast"
 import { constants as qingkuaiConstants, util as qingkuaiUtil } from "qingkuai/compiler"
+import { isInTopScope, walkTsNode, isRestParameter, isComponentFuncReturns } from "../ts-ast"
 
 export function confirmTypesForCompileResultWithAdapter(
     adapter: TypescriptAdapter,
@@ -92,17 +103,20 @@ export function confirmTypesForCompileResult(
     }
     fileInfo.typesConfirmed = true
 
+    let manualSlotsType: TS.Type | undefined
     const slotNames: ExtractedSlotName[] = []
     const typeExportRanges: Pair<number>[] = []
+    const slotOutletCalls: ExtractedSlotOutlet[] = []
     const slotContextGroups: ExtractedSlotContext[][][] = []
+    const declaredSlots = new Map<string, ExtractedSlotDeclaration>()
     const [LSC, LSU] = [qingkuaiConstants.LSC, qingkuaiConstants.LSC.UTIL]
 
     const anyValueStr = LSU + ".anyValue"
     const metaInstanceId = "__qk__metaInstance"
     const emptyObjectStr = `${LSU}.EmptyObject`
-    const intrinsics = Array.from(META_MEMBER_IDS)
     const insertion = new FileInsertion(fileInfo, updateContent)
     const getTypeDelayIndexesSet = new Set(fileInfo.getTypeDelayIndexes)
+    const intrinsics = Array.from(META_MEMBER_IDS).filter(item => item !== "slots")
 
     // 源位置可能落在虚拟文件的未映射区间（itos 为 -1），
     // 任一端点为 -1 时去除 sourceRange，避免负索引污染映射
@@ -285,6 +299,12 @@ export function confirmTypesForCompileResult(
                     )
                 })
             }
+            slotOutletCalls.push({
+                context: node.arguments[1],
+                name: slotNames[slotIndex].name,
+                calleeEnd: node.expression.getEnd(),
+                nameRange: toSourceRange(node.arguments[0])
+            })
             ;(slotContextGroups[slotIndex] ??= []).push(group)
         }
 
@@ -373,6 +393,125 @@ export function confirmTypesForCompileResult(
             const propertyType = typeChecker.getTypeOfSymbolAtLocation(property, sourceFile)
             if (!isObjectLikeMemberType(ts, propertyType)) {
                 fileInfo.pushDiagnostic(propStart, propEnd, NonObject(property.name), true)
+                continue
+            }
+            if (property.name !== "slots") {
+                continue
+            }
+            if (!(manualSlotsType = getObjectType(ts, propertyType))) {
+                continue
+            }
+
+            // Meta["slots"] 对象的属性类型必须是形如 "(context: { ... }) => void" 的函数类型
+            for (const slotProperty of typeChecker.getPropertiesOfType(manualSlotsType)) {
+                let contextType: TS.Type | undefined
+                let sourceRange: Pair<number> | undefined
+                let contextParameter: TS.Symbol | undefined
+
+                const slotName = slotProperty.name
+                const declaration = slotProperty.declarations?.[0]
+                const nameNode = declaration && (declaration as any).name
+                const isOptional = !!(slotProperty.flags & ts.SymbolFlags.Optional)
+                if (nameNode && declaration?.getSourceFile() === sourceFile) {
+                    sourceRange = toSourceRange(nameNode)
+                }
+                if (!sourceRange) {
+                    sourceRange = [metaType.start, metaType.end]
+                }
+
+                const slotDeclaration: ExtractedSlotDeclaration = {
+                    sourceRange,
+                    optional: isOptional
+                }
+                declaredSlots.set(slotName, slotDeclaration)
+
+                const slotType = typeChecker.getNonNullableType(
+                    typeChecker.getTypeOfSymbolAtLocation(slotProperty, sourceFile)
+                )
+                const signature = slotType.getCallSignatures()[0]
+                if (signature?.parameters.length === 1) {
+                    contextParameter = signature.parameters[0]
+                }
+
+                const contextParameterDecl =
+                    contextParameter?.valueDeclaration ?? contextParameter?.declarations?.[0]
+                if (!isRestParameter(contextParameterDecl)) {
+                    contextType = typeChecker.getNonNullableType(
+                        typeChecker.getTypeOfSymbolAtLocation(contextParameter!, sourceFile)
+                    )
+                }
+                if (!contextType || !(contextType.flags & ts.TypeFlags.Object)) {
+                    fileInfo.pushDiagnostic(...sourceRange, InvalidMetaSlot(slotName), true)
+                    continue
+                }
+                slotDeclaration.contextType = contextType
+
+                // slots 契约中不能声明 name 属性，它是插槽名称的保留属性
+                const nameProperty = typeChecker.getPropertyOfType(contextType, "name")
+                if (nameProperty) {
+                    const nameDeclaration = nameProperty.declarations?.find(declaration => {
+                        return declaration.getSourceFile() === sourceFile
+                    })
+                    const namePropertyNode = nameDeclaration && (nameDeclaration as any).name
+                    const nameRange = namePropertyNode ? toSourceRange(namePropertyNode) : undefined
+                    fileInfo.pushDiagnostic(
+                        ...(nameRange ?? sourceRange),
+                        ReservedMetaSlotContextName(slotName),
+                        true
+                    )
+                }
+            }
+        }
+    }
+
+    // 声明了 slots 契约时，需要在 getTypeDelayMarking 调用处加上类型参数，以检查上下文类型
+    if (declaredSlots.size && !metaGenericText) {
+        for (const { name, context, calleeEnd } of slotOutletCalls) {
+            if (!declaredSlots.get(name)?.contextType) {
+                continue
+            }
+
+            const contextTypeText = `${LSU}.SlotContext<typeof ${metaInstanceId}, ${stringify(name)}>`
+            if (fileInfo.isTS) {
+                insertion.setEditIndex(calleeEnd)
+                insertion.push(`<${contextTypeText}>`)
+                insertion.flush()
+            } else {
+                insertion.setEditIndex(context.getStart())
+                insertion.push(`((/** @type {${contextTypeText}} */ context) => context)(`)
+                insertion.flush()
+
+                const closingSourceIndex = fileInfo.getSourceIndex(
+                    insertion.getEditedIndex(context.getEnd())
+                )
+                const contextEndSourceIndex: Pair<number> | undefined =
+                    isNumber(closingSourceIndex) && closingSourceIndex !== -1
+                        ? [closingSourceIndex, closingSourceIndex + 1]
+                        : undefined
+                insertion.setEditIndex(context.getEnd())
+                insertion.push(")", contextEndSourceIndex)
+                insertion.flush()
+            }
+        }
+    }
+
+    // 声明了 slots 契约时，需要检查插槽出口名称和契约是否匹配
+    if (manualSlotsType) {
+        const outletNames = new Set(slotOutletCalls.map(s => s.name))
+        const hasStringIndexSignature = !!typeChecker.getIndexTypeOfType(
+            manualSlotsType,
+            ts.IndexKind.String
+        )
+        if (!hasStringIndexSignature) {
+            for (const { name, nameRange } of slotOutletCalls) {
+                if (!declaredSlots.has(name) && nameRange) {
+                    fileInfo.pushDiagnostic(...nameRange, UndeclaredMetaSlot(name), true)
+                }
+            }
+        }
+        for (const [name, slot] of declaredSlots) {
+            if (!slot.optional && !outletNames.has(name)) {
+                fileInfo.pushDiagnostic(...slot.sourceRange, MissingMetaSlotOutlet(name), true)
             }
         }
     }
@@ -462,12 +601,15 @@ export function confirmTypesForCompileResult(
             }, " * @param {Object} meta\n")
         )
     }
-    if (!slotNames.length) {
-        insertion.push(`${LSU_AND_DOT}EmptyObject`)
-    } else {
+
+    if (manualSlotsType) {
+        insertion.push(`NonNullable<Meta${metaGenericText ? `<${metaGenericText}>` : ""}["slots"]>`)
+    } else if (slotNames.length) {
         insertion.push("{ ")
         for (let i = 0; i < slotNames.length; i++) {
             insertion.push(qingkuaiUtil.toPropertyKey(slotNames[i].name), slotNames[i].sourceRange)
+            insertion.push("?")
+
             const groups = slotContextGroups[i]?.length ? slotContextGroups[i] : [[]]
             for (let g = 0; g < groups.length; g++) {
                 insertion.push(g === 0 ? ": (context: { " : " | { ")
@@ -480,6 +622,8 @@ export function confirmTypesForCompileResult(
             insertion.push(") => void;")
         }
         insertion.push(" }")
+    } else {
+        insertion.push(`${LSU_AND_DOT}EmptyObject`)
     }
     if (fileInfo.isTS) {
         insertion.push("}")
@@ -660,4 +804,17 @@ function isObjectLikeMemberType(ts: typeof TS, type: TS.Type): boolean {
         })
     }
     return false
+}
+
+// 从可选成员的联合类型中取对象部分中取出对象类型
+function getObjectType(ts: typeof TS, type: TS.Type): TS.Type | undefined {
+    if (type.flags & ts.TypeFlags.Object) {
+        return type
+    }
+    if (type.isUnion()) {
+        return type.types.find(part => {
+            return part.flags & ts.TypeFlags.Object
+        })
+    }
+    return undefined
 }

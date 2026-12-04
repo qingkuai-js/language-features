@@ -9,11 +9,11 @@ import { refreshDiagnostics } from "./diagnostic/refresh"
 import { tsPluginIpcServer, adapter, projectService } from "../state"
 import { ProjectKind, TP_HANDLERS } from "../../../../shared-util/constant"
 
-export function attachGetCompAttrCompletions() {
+export function attachGetAttributeCompletions() {
     tsPluginIpcServer.onRequest<TPICCommonRequestParams>(
-        TP_HANDLERS.GetCompAttrCompletions,
+        TP_HANDLERS.GetAttributeCompletions,
         params => {
-            return adapter.service.getCompAttrCompletions(params)
+            return adapter.service.getAttributeCompletions(params)
         }
     )
 }
@@ -58,7 +58,7 @@ export function attachUpdateContent() {
                 ;(projectService as any).clearSemanticCache?.(project)
             }
         }
-        
+
         const ret = adapter.service.updateQingkuaiFile(params)
         if (params.isTS) {
             resolveProjectKind(params.fileName, true)

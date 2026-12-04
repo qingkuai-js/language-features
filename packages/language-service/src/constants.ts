@@ -91,6 +91,6 @@ export const INVLALID_COMPLETION_PACKAGES = new Set([
 ])
 
 export const GLOBAL_TYPE_IDS = new Set(["Props", "Refs"])
-export const META_MEMBER_IDS = new Set(["props", "refs", "contexts"])
+export const META_MEMBER_IDS = new Set(["props", "refs", "contexts", "slots"])
 export const COMPILER_FUNCS = new Set(["rea", "der", "stc", "wat", "Wat", "waT"])
 export const SCRIPT_EXTENSIONS = new Set([".d.ts", ".ts", ".tsx", ".js", ".jsx", ".json"])

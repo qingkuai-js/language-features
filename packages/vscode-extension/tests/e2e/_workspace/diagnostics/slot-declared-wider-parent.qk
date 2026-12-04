@@ -1,0 +1,7 @@
+<lang-ts>
+    import SlotDeclaredWiderChild from "./slot-declared-wider-child.qk"
+</lang-ts>
+
+<SlotDeclaredWiderChild>
+    <div #slot={slotCtx from "main"}>{slotCtx.title}{String(slotCtx.extra)}</div>
+</SlotDeclaredWiderChild>

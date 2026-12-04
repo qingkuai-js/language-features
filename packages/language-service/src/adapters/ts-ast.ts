@@ -97,6 +97,10 @@ export function isComponentFuncReturns(node: TS.Node): boolean {
     })
 }
 
+export function isRestParameter(node: TS.Node | undefined): boolean {
+    return !!node && ts.isParameter(node) && !!node.dotDotDotToken
+}
+
 export function getDeclaredFileName(node: TS.Node, typeChecker: TS.TypeChecker) {
     if (!ts.isIdentifier(node)) {
         return ""
@@ -135,7 +139,7 @@ export function getNodeAtPositionWithin(node: TS.Node, pos: number): TS.Node | u
         if (child.getEnd() <= pos) {
             continue
         }
-        
+
         const foundInChild = getNodeAtPositionWithin(child, pos)
         if (foundInChild) {
             return foundInChild

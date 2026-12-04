@@ -9,6 +9,14 @@ export const MetaOrMemberNonObjectTs = (name?: string): LSMessage => {
     ]
 }
 
+export const UndeclaredMetaSlot = (name: string): LSMessage => {
+    return [
+        3007,
+        `The slot "${name}" is not declared in the component contract "Meta.slots".`,
+        "https://qingkuai.dev/misc/typescript.html#component-contract-types"
+    ]
+}
+
 export const QingkuaiNotFound = (): LSMessage => {
     return [
         3003,
@@ -24,10 +32,34 @@ export const TypeExportNotAllowed = (name: string): LSMessage => {
     ]
 }
 
+export const InvalidMetaSlot = (name: string): LSMessage => {
+    return [
+        3006,
+        `The slot "${name}" declared in the component contract "Meta" must be a function type that takes exactly one object context parameter, like "(context: { ... }) => void".`,
+        "https://qingkuai.dev/misc/typescript.html#component-contract-types"
+    ]
+}
+
+export const MissingMetaSlotOutlet = (name: string): LSMessage => {
+    return [
+        3008,
+        `The slot "${name}" is declared in the component contract "Meta.slots" but no matching <slot> outlet exists.`,
+        "https://qingkuai.dev/misc/typescript.html#component-contract-types"
+    ]
+}
+
+export const ReservedMetaSlotContextName = (name: string): LSMessage => {
+    return [
+        3009,
+        `The context of slot "${name}" cannot declare a "name" property because the "name" attribute is reserved for the slot name.`,
+        "https://qingkuai.dev/misc/typescript.html#component-contract-types"
+    ]
+}
+
 export const UnknownMetaMember = (name: string): LSMessage => {
     return [
         3001,
-        `The component contract "Meta" declares an unknown member "${name}". Only "props", "refs", and "contexts" are allowed.`,
+        `The component contract "Meta" declares an unknown member "${name}". Only "props", "refs", "contexts", and "slots" are allowed.`,
         "https://qingkuai.dev/misc/typescript.html#component-contract-types"
     ]
 }

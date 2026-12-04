@@ -27,6 +27,19 @@ export interface ExtractedSlotContext {
     valueType: string
 }
 
+export interface ExtractedSlotOutlet {
+    name: string
+    calleeEnd: number
+    nameRange?: Pair<number>
+    context: TS.ObjectLiteralExpression
+}
+
+export interface ExtractedSlotDeclaration {
+    optional: boolean
+    sourceRange: Pair<number>
+    contextType?: TS.Type
+}
+
 export interface GlobalTypeItem {
     type: TS.Type
     isExternal: boolean

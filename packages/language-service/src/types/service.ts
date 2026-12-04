@@ -20,9 +20,9 @@ import type {
     MaybePromise,
     CompileResult,
     QingkuaiConfiguration,
-    CompTagCompletionItem,
-    CompAttrCompletionItem,
-    TsPluginQingkuaiConfig
+    TsPluginQingkuaiConfig,
+    AttributeCompletionItem,
+    ComponentTagCompletionItem
 } from "../../../../types/common"
 import type { QingkuaiFileInfo } from "../adapters/file"
 import type { ConfigParsingMessageKind } from "../enums"
@@ -100,10 +100,10 @@ export type GetScriptHoverFunc = (
     pos: number
 ) => MaybePromise<HoverTipResult | null>
 
-export type GetCompAttrCompletionsFunc = (
+export type GetAttributeCompletionsFunc = (
     fileName: string,
     pos: number
-) => MaybePromise<CompAttrCompletionItem[] | null>
+) => MaybePromise<AttributeCompletionItem[] | null>
 
 export type GetScriptBlockSignatureFunc = (
     fileName: string,
@@ -165,6 +165,9 @@ export type CodeLensKind = "implementation" | "reference" | "assignment"
 
 export type PrettierAndPlugins = [typeof Prettier, ...Array<string | Prettier.Plugin>]
 
+export type GetComponentTagCompletionsFunc = (
+    fileName: string
+) => MaybePromise<ComponentTagCompletionItem[]>
 export type InsertSnippetFunc = (item: string | InsertSnippetParams) => void
 export type GetUserPreferencesFunc = (fileName: string) => TS.UserPreferences
 export type GetQingkuaiConfigFunc = (fileName: string) => TsPluginQingkuaiConfig
@@ -175,7 +178,6 @@ export type CompileIntermidiateFunc = (path: string) => CompileIntermediateResul
 export type GetCssConfigFunc = (uri: string) => MaybePromise<HoverSettings | undefined>
 export type ResolveFilePathFunc = (cr: CompileResult, path: string) => MaybePromise<string>
 export type GetScriptNavTreeFunc = (fileName: string) => MaybePromise<TS.NavigationTree | null>
-export type GetCompTagCompletionsFunc = (fileName: string) => MaybePromise<CompTagCompletionItem[]>
 export type UpdateQingkuaiFileContentFunc = (fileInfo: QingkuaiFileInfo, newContent: string) => void
 export type GetScriptDiagnosticsFunc = (fileName: string) => MaybePromise<GetDiagnosticResultItem[]>
 export type GetScriptInlayHintsFunc = (fileName: string) => MaybePromise<GetInlayHintResultItem[]>

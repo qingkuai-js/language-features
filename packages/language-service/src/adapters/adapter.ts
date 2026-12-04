@@ -28,7 +28,7 @@ import type { AdapterFS, AdapterPath, TsNormalizedPath } from "../../../../types
 import {
     getAndConvertCompletionInfo,
     getAndConvertCompletionDetail,
-    getAndConvertCompTagCompletions
+    getAndConvertComponentTagCompletions
 } from "./convert/completion"
 import { setState } from "./state"
 import { proxyProject } from "./proxies"
@@ -41,8 +41,8 @@ import { getAndConvertDiagnostics } from "./convert/diagnostic"
 import { getAndConvertInlayHints } from "./convert/inlay-hint"
 import { getAndConvertSignatureHelp } from "./convert/signature"
 import { isQingkuaiFileName } from "../../../../shared-util/assert"
-import { getAndConvertCompAttrCompletions } from "./convert/component"
 import { ensureGetQingkuaiFileInfo, updateQingkuaiFile } from "./file"
+import { getAndConvertAttributeCompletions } from "./convert/component"
 import { findAndConvertImplementations } from "./convert/implementation"
 import { confirmTypesForCompileResultWithAdapter } from "./convert/content"
 import { getAndConvertDefinitions, getAndConvertTypeDefinitions } from "./convert/definition"
@@ -278,12 +278,12 @@ class AdapterService {
         return getAndConvertPrepareRenameLocation(this.adapter, params)
     }
 
-    getCompTagCompletions(fileName: string) {
-        return getAndConvertCompTagCompletions(this.adapter, fileName)
+    getComponentTagCompletions(fileName: string) {
+        return getAndConvertComponentTagCompletions(this.adapter, fileName)
     }
 
-    getCompAttrCompletions(params: TPICCommonRequestParams) {
-        return getAndConvertCompAttrCompletions(this.adapter, params)
+    getAttributeCompletions(params: TPICCommonRequestParams) {
+        return getAndConvertAttributeCompletions(this.adapter, params)
     }
 
     updateQingkuaiFile(params: UpdateContentParams) {

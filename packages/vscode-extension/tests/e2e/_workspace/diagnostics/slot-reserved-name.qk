@@ -1,0 +1,9 @@
+<lang-ts>
+    interface Meta {
+        slots: {
+            main: (context: { name?: string }) => void
+        }
+    }
+</lang-ts>
+
+<slot name="main"></slot>
