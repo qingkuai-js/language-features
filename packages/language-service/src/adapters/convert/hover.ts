@@ -1,7 +1,6 @@
 import type TS from "typescript"
 
 import type { TypescriptAdapter } from "../adapter"
-import type { Pair } from "../../../../../types/common"
 import type { AdapterTsProject } from "../../types/adapter"
 import type { HoverTipResult, TPICCommonRequestParams } from "../../../../../types/communication"
 
@@ -33,7 +32,7 @@ export function getAndConvertHoverTip(
     const isFromLSPackage = declaredFileName === fileInfo.qingkuaiPackagePath
 
     if (node && ts.isIdentifier(node)) {
-        const nodeRange: Pair<number> = [node.getStart(), node.getEnd()]
+        const nodeRange = fileInfo.getSourceRange(node)
 
         // 顶部作用域标识符显示响应式状态
         if (config?.hoverTipReactiveStatus && fileInfo.idDescriptions[node.text]) {
@@ -50,6 +49,9 @@ export function getAndConvertHoverTip(
         }
 
         if (node.text.startsWith(qingkuaiConstants.PRESERVED_IDPREFIX)) {
+            if (!nodeRange) {
+                return null
+            }
             return {
                 content: "any",
                 range: nodeRange
@@ -63,6 +65,9 @@ export function getAndConvertHoverTip(
             ts.isPropertyAccessExpression(node.parent) &&
             node.parent.expression.getText() === qingkuaiConstants.LSC.UTIL
         ) {
+            if (!nodeRange) {
+                return null
+            }
             return {
                 content: "any",
                 range: nodeRange
@@ -76,9 +81,13 @@ export function getAndConvertHoverTip(
     }
 
     const { start, length } = ret.textSpan
-    const documentation = convertDisplayPartsToPlainTextWithLink(ret.documentation)
+    const range = fileInfo.getSourceRange([start, start + length])
+    if (!range) {
+        return null
+    }
 
     let display = convertDisplayPartsToPlainTextWithLink(ret.displayParts).replace(LSU_AND_DOT, "")
+    const documentation = convertDisplayPartsToPlainTextWithLink(ret.documentation)
     if (node && isFromLSPackage) {
         display = display.replace(intrinsicMethodDisplayRE, m => {
             return m.startsWith("\n") ? "" : "function"
@@ -86,7 +95,7 @@ export function getAndConvertHoverTip(
     }
 
     return {
-        range: [start, start + length] as Pair<number>,
+        range,
         content: mdCodeBlockGen("ts", display + idStatusDisplay) + "\n" + documentation
     }
 }

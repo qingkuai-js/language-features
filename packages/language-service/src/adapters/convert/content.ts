@@ -32,7 +32,6 @@ import { setState, ts as stateTs } from "../state"
 import { FileInsertion, FileReplacement } from "../file"
 import { stringify } from "../../../../../shared-util/sundry"
 import { getComponentNameFromFilePath } from "../../util/qingkuai"
-import { isIndexesInvalid } from "../../../../../shared-util/qingkuai"
 import { isNumber, isUndefined } from "../../../../../shared-util/assert"
 import { META_TYPE_ID, META_MEMBER_IDS, LSU_AND_DOT } from "../../constants"
 import { constants as qingkuaiConstants, util as qingkuaiUtil } from "qingkuai/compiler"
@@ -118,14 +117,6 @@ export function confirmTypesForCompileResult(
     const getTypeDelayIndexesSet = new Set(fileInfo.getTypeDelayIndexes)
     const intrinsics = Array.from(META_MEMBER_IDS).filter(item => item !== "slots")
 
-    // 源位置可能落在虚拟文件的未映射区间（itos 为 -1），
-    // 任一端点为 -1 时去除 sourceRange，避免负索引污染映射
-    const toSourceRange = (node: TS.Node): [number, number] | undefined => {
-        const start = fileInfo.getSourceIndex(node.getStart())
-        const end = fileInfo.getSourceIndex(node.getEnd())
-        return isIndexesInvalid(start, end) ? undefined : [start, end]
-    }
-
     const getOrCreateSlotIndex = (slotNameNode: TS.StringLiteral) => {
         let slotIndex = slotNames.findIndex(item => {
             return item.name === slotNameNode.text
@@ -133,7 +124,7 @@ export function confirmTypesForCompileResult(
         if (slotIndex === -1) {
             slotNames.push({
                 name: slotNameNode.text,
-                sourceRange: toSourceRange(slotNameNode)
+                sourceRange: fileInfo.getSourceRange(slotNameNode)
             })
             slotIndex = slotNames.length - 1
             fileInfo.slotNames.push(slotNameNode.text)
@@ -292,7 +283,7 @@ export function confirmTypesForCompileResult(
                         name: ts.isStringLiteral(propertyNameNode)
                             ? propertyNameNode.text
                             : propertyNameNode.getText(),
-                        sourceRange: toSourceRange(propertyNameNode)
+                        sourceRange: fileInfo.getSourceRange(propertyNameNode)
                     },
                     valueType: typeChecker.typeToString(
                         typeChecker.getTypeAtLocation(property.initializer)
@@ -303,7 +294,7 @@ export function confirmTypesForCompileResult(
                 context: node.arguments[1],
                 name: slotNames[slotIndex].name,
                 calleeEnd: node.expression.getEnd(),
-                nameRange: toSourceRange(node.arguments[0])
+                nameRange: fileInfo.getSourceRange(node.arguments[0])
             })
             ;(slotContextGroups[slotIndex] ??= []).push(group)
         }
@@ -413,7 +404,7 @@ export function confirmTypesForCompileResult(
                 const nameNode = declaration && (declaration as any).name
                 const isOptional = !!(slotProperty.flags & ts.SymbolFlags.Optional)
                 if (nameNode && declaration?.getSourceFile() === sourceFile) {
-                    sourceRange = toSourceRange(nameNode)
+                    sourceRange = fileInfo.getSourceRange(nameNode)
                 }
                 if (!sourceRange) {
                     sourceRange = [metaType.start, metaType.end]
@@ -453,7 +444,9 @@ export function confirmTypesForCompileResult(
                         return declaration.getSourceFile() === sourceFile
                     })
                     const namePropertyNode = nameDeclaration && (nameDeclaration as any).name
-                    const nameRange = namePropertyNode ? toSourceRange(namePropertyNode) : undefined
+                    const nameRange = namePropertyNode
+                        ? fileInfo.getSourceRange(namePropertyNode)
+                        : undefined
                     fileInfo.pushDiagnostic(
                         ...(nameRange ?? sourceRange),
                         ReservedMetaSlotContextName(slotName),
@@ -679,14 +672,11 @@ function renameComponentExport(
     if (!requested) {
         fileInfo.pushDiagnostic(0, 0, ComponentNameNotDerivable(name), true)
     } else if (name !== requested) {
-        const id = identifiers.get(requested)!
-        const start = fileInfo.getSourceIndex(id.getStart())
-        const end = fileInfo.getSourceIndex(id.getEnd())
-        if (isIndexesInvalid(start, end)) {
-            fileInfo.pushDiagnostic(0, 0, ComponentNameConflict(requested, name), true)
-        } else {
-            fileInfo.pushDiagnostic(start, end, ComponentNameConflict(requested, name), true)
-        }
+        fileInfo.pushDiagnostic(
+            ...(fileInfo.getSourceRange(identifiers.get(requested)!) ?? [0, 0]),
+            ComponentNameConflict(requested, name),
+            true
+        )
     }
 
     const starts: number[] = []

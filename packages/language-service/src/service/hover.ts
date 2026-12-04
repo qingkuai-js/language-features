@@ -22,7 +22,6 @@ import { eventModifiers } from "../data/event-modifier"
 import { MarkupKind } from "vscode-languageserver-types"
 import { createStyleSheetAndDocument } from "../util/css"
 import { htmlEntities, htmlEntitiesKeys } from "../data/entity"
-import { isIndexesInvalid } from "../../../../shared-util/qingkuai"
 import { isEmptyString, isUndefined } from "../../../../shared-util/assert"
 
 export async function doHover(
@@ -44,7 +43,7 @@ export async function doHover(
         }
 
         const hover = convertScriptHover(cr, tsHoverTip)
-        if (hover && cr.isPositionFlagSetAtIndex(PositionFlag.ContextIdentifier, offset)) {
+        if (cr.isPositionFlagSetAtIndex(PositionFlag.ContextIdentifier, offset)) {
             hover.contents = {
                 kind: "markdown",
                 value: prefixReadonlyBinding(tsHoverTip.content)
@@ -79,8 +78,8 @@ export async function doHover(
             }
             if (onEndTagName) {
                 const endTagNameStart = tagNameRanges.end![0]
-                const startOffset = cr.getSourceIndex(tsHoverTip.range[0]) - tagNameStart
-                const endOffset = cr.getSourceIndex(tsHoverTip.range[1]) - tagNameStart
+                const startOffset = tsHoverTip.range[0] - tagNameStart
+                const endOffset = tsHoverTip.range[1] - tagNameStart
                 hover.range = cr.getVscodeRange(
                     endTagNameStart + startOffset,
                     endTagNameStart + endOffset
@@ -244,18 +243,13 @@ export async function doHover(
     return null
 }
 
-function convertScriptHover(cr: CompileResult, tsHoverTip: HoverTipResult): Hover | null {
-    const sourceStart = cr.getSourceIndex(tsHoverTip.range[0])
-    const sourceEnd = cr.getSourceIndex(tsHoverTip.range[1])
-    if (isIndexesInvalid(sourceStart, sourceEnd)) {
-        return null
-    }
+function convertScriptHover(cr: CompileResult, tsHoverTip: HoverTipResult): Hover {
     return {
         contents: {
             kind: "markdown",
             value: tsHoverTip.content
         },
-        range: cr.getVscodeRange(sourceStart, sourceEnd)
+        range: cr.getVscodeRange(...tsHoverTip.range)
     }
 }
 

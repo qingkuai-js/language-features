@@ -9,11 +9,13 @@ import type { UpdateContentParams, UpdateContentResult } from "../../../../types
 
 import {
     recoverPositions,
+    isIndexesInvalid,
     recoverNumberArray,
     compressNumberArray
 } from "../../../../shared-util/qingkuai"
 import { INITIAL_VERSION } from "../constants"
 import { PositionFlag } from "qingkuai/compiler"
+import { isArray } from "../../../../shared-util/assert"
 import { getIdentifierDescriptionsMap } from "../util/qingkuai"
 import { traverseObject } from "../../../../shared-util/sundry"
 
@@ -56,11 +58,6 @@ export class QingkuaiFileInfo {
         return this.currentStoi[sourceIndex]
     }
 
-    // 避免各调用点解引用 undefined 抛异常打断整条请求
-    getPositionByIndex(index: number) {
-        return index >= 0 && index < this.positions.length ? this.positions[index] : undefined
-    }
-
     isPositionFlagSetAtIndex(key: keyof typeof PositionFlag, index: number) {
         const position = this.getPositionByIndex(index)
         return !!position && !!(position.flag & PositionFlag[key])
@@ -83,6 +80,18 @@ export class QingkuaiFileInfo {
             messageText: message,
             file: this.getSourceFile()
         })
+    }
+
+    getSourceRange(source: TS.Node | Pair<number>): Pair<number> | undefined {
+        const [start, end] = isArray(source) ? source : [source.getStart(), source.getEnd()]
+        const sourceEnd = this.getSourceIndex(end)
+        const sourceStart = this.getSourceIndex(start)
+        return isIndexesInvalid(sourceStart, sourceEnd) ? undefined : [sourceStart, sourceEnd]
+    }
+
+    // 避免各调用点解引用 undefined 抛异常打断整条请求
+    getPositionByIndex(index: number) {
+        return index >= 0 && index < this.positions.length ? this.positions[index] : undefined
     }
 }
 
