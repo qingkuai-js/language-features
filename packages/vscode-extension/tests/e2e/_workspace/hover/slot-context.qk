@@ -1,0 +1,11 @@
+<lang-ts>
+    interface Meta {
+        slots: {
+            main: (context: { title: string; count: number }) => void
+        }
+    }
+    let slotTitle = "T"
+    let slotCount = 1
+</lang-ts>
+
+<slot name="main" !title={slotTitle} !count={slotCount}></slot>

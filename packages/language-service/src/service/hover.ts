@@ -134,6 +134,17 @@ export async function doHover(
             return tsHoverTip ? convertScriptHover(cr, tsHoverTip) : null
         }
 
+        // slot 标签除 name 外的属性都属于插槽上下文，与组件属性一样交给 TS 悬停
+        if (!isTestingEnv && currentNode.tag === "slot") {
+            if (!/^[@&]|^!?name$/.test(attributeName)) {
+                const tsHoverTip = await getScriptHover!(
+                    cr.filePath,
+                    cr.getInterIndex(nameStartIndex + 1)
+                )
+                return tsHoverTip ? convertScriptHover(cr, tsHoverTip) : null
+            }
+        }
+
         if (!attrTip) {
             return null
         }
