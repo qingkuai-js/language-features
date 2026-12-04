@@ -4,6 +4,7 @@ import type { FindScriptReferencesFunc } from "../types/service"
 
 import { URI } from "vscode-uri"
 import { PositionFlag } from "qingkuai/compiler"
+import { isRangeOverlapped } from "../util/sundry"
 import { excuteCssCommonHandler } from "../util/css"
 import { isIndexesInvalid } from "../../../../shared-util/qingkuai"
 import { findTemplateNodeAt, findTagNameRanges } from "../util/qingkuai"
@@ -74,5 +75,11 @@ export async function findReferences(
     if ((references.push(...extraLocations), !references.length)) {
         return null
     }
-    return references
+
+    // 声明契约时原生引用已经包含同名出口，手工补充的出口位置按重叠区间去重
+    return references.filter((location, index) => {
+        return !references.slice(0, index).some(item => {
+            return item.uri === location.uri && isRangeOverlapped(item.range, location.range)
+        })
+    })
 }

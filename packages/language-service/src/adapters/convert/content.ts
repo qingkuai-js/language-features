@@ -290,11 +290,19 @@ export function confirmTypesForCompileResult(
                     )
                 })
             }
+
+            const outletName = slotNames[slotIndex].name
+            const outletNameRange = fileInfo.getSourceRange(node.arguments[0])
+            if (outletNameRange) {
+                const nameRanges = fileInfo.slotOutletRanges.get(outletName) ?? []
+                fileInfo.slotOutletRanges.set(outletName, nameRanges)
+                nameRanges.push(outletNameRange)
+            }
             slotOutletCalls.push({
+                name: outletName,
                 context: node.arguments[1],
-                name: slotNames[slotIndex].name,
-                calleeEnd: node.expression.getEnd(),
-                nameRange: fileInfo.getSourceRange(node.arguments[0])
+                nameRange: outletNameRange,
+                calleeEnd: node.expression.getEnd()
             })
             ;(slotContextGroups[slotIndex] ??= []).push(group)
         }
@@ -460,19 +468,23 @@ export function confirmTypesForCompileResult(
 
     // 声明了 slots 契约时，需要在 getTypeDelayMarking 调用处加上类型参数，以检查上下文类型
     if (declaredSlots.size && !metaGenericText) {
-        for (const { name, context, calleeEnd } of slotOutletCalls) {
+        for (const { name, context, calleeEnd, nameRange } of slotOutletCalls) {
             if (!declaredSlots.get(name)?.contextType) {
                 continue
             }
 
-            const contextTypeText = `${LSU}.SlotContext<typeof ${metaInstanceId}, ${stringify(name)}>`
+            const contextTypePrefix = `${LSU}.SlotContext<NonNullable<typeof ${metaInstanceId}["slots"][`
             if (fileInfo.isTS) {
                 insertion.setEditIndex(calleeEnd)
-                insertion.push(`<${contextTypeText}>`)
+                insertion.push(`<${contextTypePrefix}`)
+                insertion.push(stringify(name), nameRange)
+                insertion.push("]>>>")
                 insertion.flush()
             } else {
                 insertion.setEditIndex(context.getStart())
-                insertion.push(`((/** @type {${contextTypeText}} */ context) => context)(`)
+                insertion.push(`((/** @type {${contextTypePrefix}`)
+                insertion.push(stringify(name), nameRange)
+                insertion.push("]>>} */ context) => context)(")
                 insertion.flush()
 
                 const closingSourceIndex = fileInfo.getSourceIndex(

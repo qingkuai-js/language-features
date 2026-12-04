@@ -230,6 +230,48 @@ describe("navigation/slot-attrs", function () {
         nodeAssert.deepStrictEqual(await definitionsAt(doc, "<slot", 1, -4), expected)
     })
 
+    it("definition: JSDoc declared slots win over outlet names", async function () {
+        const doc = await openFixture("navigation", "slot-declared-nav-js.qk")
+        const expected = [`${fileNameOf(doc)}:${lineOf(doc, "slots.main")}`]
+
+        nodeAssert.deepStrictEqual(await definitionsAt(doc, '"main"', 1, -5), expected)
+        nodeAssert.deepStrictEqual(await definitionsAt(doc, 'name="main"', 1, -10), expected)
+    })
+
+    it("definition: imported declared slots jump to the external contract", async function () {
+        const contract = await openFixture("navigation", "slot-declared-import.ts")
+        const doc = await openFixture("navigation", "slot-declared-import.qk")
+        nodeAssert.deepStrictEqual(await definitionsAt(doc, '"main"', 1, -5), [
+            `${fileNameOf(contract)}:${lineOf(contract, "main:")}`
+        ])
+    })
+
+    it("definition: declared contract wins over exclusive-branch outlets", async function () {
+        const doc = await openFixture("navigation", "slot-declared-branches.qk")
+        const expected = [`${fileNameOf(doc)}:${lineOf(doc, "main:")}`]
+
+        nodeAssert.deepStrictEqual(await definitionsAt(doc, '"main"', 1, -5), expected)
+        nodeAssert.deepStrictEqual(await definitionsAt(doc, '"main"', 2, -5), expected)
+    })
+
+    it("references: declared contract and outlets link both ways", async function () {
+        const doc = await openFixture("navigation", "slot-declared-nav.qk")
+        const expected = [
+            `${fileNameOf(doc)}:${lineOf(doc, "main:")}`,
+            `${fileNameOf(doc)}:${lineOf(doc, 'name="main"')}`
+        ].sort()
+
+        nodeAssert.deepStrictEqual(await referencesAt(doc, '"main"', 1, -5), expected)
+        nodeAssert.deepStrictEqual(await referencesAt(doc, "main:", 1, -4), expected)
+    })
+
+    it("references: JSDoc declared contract points to outlets", async function () {
+        const doc = await openFixture("navigation", "slot-declared-nav-js.qk")
+        nodeAssert.deepStrictEqual(await referencesAt(doc, "slots.main", 1, -4), [
+            `${fileNameOf(doc)}:${lineOf(doc, 'name="main"')}`
+        ])
+    })
+
     it("definition/references: #slot usage in parent", async function () {
         nodeAssert.deepStrictEqual(await definitionsAt(parentA, '"main"', 1, -5), [
             `${fileNameOf(child)}:${lineOf(child, 'name="main"')}`

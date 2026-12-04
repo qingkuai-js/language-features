@@ -90,26 +90,26 @@ export async function findDefinitions(
             const onStartTagName = !!tagNameRanges.start && offset < tagNameRanges.start[1]
             if (surroundingNode.tag === "slot" && (onStartTagName || onNameAttribute)) {
                 const slotName = surroundingNodeContext.attributesMap.name?.value.raw ?? "default"
-
-                // 声明了 Meta.slots 时，插槽名指向契约中声明的同名键
-                const declaredRange = getDeclaredSlotLocation
-                    ? await getDeclaredSlotLocation(cr.filePath, slotName)
-                    : null
-                if (declaredRange) {
-                    const targetRange = cr.getVscodeRange(...declaredRange)
-                    return [
-                        {
-                            targetRange,
-                            targetUri: cr.document.uri,
-                            targetSelectionRange: targetRange,
-                            originSelectionRange: originSelectionRange ?? targetRange
-                        } satisfies LocationLink
-                    ]
-                }
-
-                // 没有声明契约时返回所有同名出口（互斥分支中可能有多个同名 slot 节点）
                 const slotNodes = cr.getSlotTemplateNodes(slotName)
+
+                // 没有声明契约时返回所有同名出口（互斥分支中可能有多个同名 slot 节点）；
+                // 声明了 Meta.slots 时原生定义只会命中其中一个，优先返回契约中声明的同名键
                 if (slotNodes.length > 1) {
+                    const declaredRange = getDeclaredSlotLocation
+                        ? await getDeclaredSlotLocation(cr.filePath, slotName)
+                        : null
+                    if (declaredRange) {
+                        const targetRange = cr.getVscodeRange(...declaredRange)
+                        return [
+                            {
+                                targetRange,
+                                targetUri: cr.document.uri,
+                                targetSelectionRange: targetRange,
+                                originSelectionRange: originSelectionRange ?? targetRange
+                            } satisfies LocationLink
+                        ]
+                    }
+
                     return slotNodes.map(node => {
                         const nameAttribute = cr.getTemplateNodeContext(node).attributesMap.name
                         const targetSelectionRange = nameAttribute

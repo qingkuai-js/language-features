@@ -28,9 +28,8 @@ export class QingkuaiFileInfo {
     public componentNameApplied = false
     public lsDiagnostics: LSDiagnostic[] = []
     public erasedExportNames = new Set<string>()
-
-    // 插槽名 -> Meta.slots 中同名键的源码区间
     public declaredSlotRanges = new Map<string, Pair<number>>()
+    public slotOutletRanges = new Map<string, Pair<number>[]>()
 
     constructor(
         public code: string,

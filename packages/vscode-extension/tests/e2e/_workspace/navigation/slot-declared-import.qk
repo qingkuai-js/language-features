@@ -1,0 +1,5 @@
+<lang-ts>
+    import type { ImportedMeta as Meta } from "./slot-declared-import"
+    let slotTitle = "A"
+</lang-ts>
+<slot name="main" !title={slotTitle}></slot>
