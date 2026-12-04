@@ -75,7 +75,6 @@ export async function doComplete(
     cr: CompileResult,
     offset: number,
     trigger: string,
-    isTestingEnv: boolean,
     projectKind: ProjectKind,
     insertSnippet: InsertSnippetFunc,
     getComponentTagCompletions: GetComponentTagCompletionsFunc,
@@ -339,7 +338,7 @@ export async function doComplete(
             attrName.includes("-") || prettierConfig?.componentAttributeFormatPreference === "kebab"
 
         // 返回引用属性补全建议
-        if (!isTestingEnv && nameFirstChar === "&") {
+        if (nameFirstChar === "&") {
             if (surroundingNode.componentTag) {
                 return doDeclaredAttributeNameComplete(
                     declaredAttributes,
@@ -357,7 +356,7 @@ export async function doComplete(
 
         // 如果处于事件修饰符范围内，则返回事件修饰符补全建议
         if (nameFirstChar === "@") {
-            if (!isTestingEnv && surroundingNode.componentTag) {
+            if (surroundingNode.componentTag) {
                 return doDeclaredAttributeNameComplete(
                     declaredAttributes,
                     surroundingAttribute,
@@ -405,7 +404,7 @@ export async function doComplete(
             }
         }
 
-        if (!isTestingEnv && surroundingNode.componentTag && nameFirstChar !== "#") {
+        if (surroundingNode.componentTag && nameFirstChar !== "#") {
             return doDeclaredAttributeNameComplete(
                 declaredAttributes,
                 surroundingAttribute,
@@ -417,7 +416,7 @@ export async function doComplete(
             )
         }
 
-        if (!isTestingEnv && surroundingNode.tag === "slot" && nameFirstChar !== "#") {
+        if (surroundingNode.tag === "slot" && nameFirstChar !== "#") {
             const items =
                 doDeclaredAttributeNameComplete(
                     declaredAttributes,

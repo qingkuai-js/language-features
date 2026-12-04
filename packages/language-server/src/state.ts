@@ -8,7 +8,6 @@ import { generatePromiseAndResolver } from "../../../shared-util/sundry"
 import { DEFAULT_PARTICIPANT } from "../../../shared-util/ipc/participant"
 import { TextDocuments, ProposedFeatures, createConnection } from "vscode-languageserver/node"
 
-export let isTestingEnv = true
 export let workspaceReadyNotified = false
 export let tpic = DEFAULT_PARTICIPANT // Typescript Plugin Icp Client
 export let limitedScriptLanguageFeatures = process.env.LIMITED_SCRIPT !== "0"
@@ -19,9 +18,6 @@ export let [tpicConnectedPromise, tpicConnectedResolver] = generatePromiseAndRes
 export function setState(options: SetStateOptions) {
     if (options.tpic) {
         tpic = options.tpic
-    }
-    if (!isUndefined(options.isTestingEnv)) {
-        isTestingEnv = options.isTestingEnv
     }
     if (options.tpicConnectedPromise) {
         tpicConnectedPromise = options.tpicConnectedPromise

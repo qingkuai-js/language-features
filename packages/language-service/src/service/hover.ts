@@ -28,7 +28,6 @@ import { isEmptyString, isUndefined } from "../../../../shared-util/assert"
 export async function doHover(
     cr: CompileResult,
     offset: number,
-    isTestingEnv: boolean,
     getCssConfig: GetCssConfigFunc,
     getScriptHover: GetScriptHoverFunc
 ): Promise<Hover | null> {
@@ -67,7 +66,7 @@ export async function doHover(
     if (tagTip && !isUndefined(tagNameRanges.start)) {
         const onEndTagName = !!tagNameRanges.end && offset >= tagNameRanges.end[0]
         const hoverRange = cr.getVscodeRange(...tagNameRanges[onEndTagName ? "end" : "start"]!)
-        if (!isTestingEnv && currentNode.componentTag) {
+        if (currentNode.componentTag) {
             const tagNameStart = tagNameRanges.start[0]
             const relativeIndex = offset - (onEndTagName ? tagNameRanges.end![0] : tagNameStart)
             const tsHoverTip = await getScriptHover!(
@@ -126,7 +125,7 @@ export async function doHover(
             return null
         }
 
-        if (!isTestingEnv && currentNode.componentTag) {
+        if (currentNode.componentTag) {
             const tsHoverTip = await getScriptHover!(
                 cr.filePath,
                 cr.getInterIndex(nameStartIndex + 1)
@@ -135,7 +134,7 @@ export async function doHover(
         }
 
         // slot 标签除 name 外的属性都属于插槽上下文，与组件属性一样交给 TS 悬停
-        if (!isTestingEnv && currentNode.tag === "slot") {
+        if (currentNode.tag === "slot") {
             if (!/^[@&]|^!?name$/.test(attributeName)) {
                 const tsHoverTip = await getScriptHover!(
                     cr.filePath,

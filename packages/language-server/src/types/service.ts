@@ -4,7 +4,6 @@ import type { IpcParticipant } from "../../../../shared-util/ipc/types"
 
 export type SetStateOptions = Partial<{
     tpic: IpcParticipant
-    isTestingEnv: boolean
     workspaceReadyNotified: boolean
     tpicConnectedResolver: GeneralFunc
     tpicConnectedPromise: PromiseWithState

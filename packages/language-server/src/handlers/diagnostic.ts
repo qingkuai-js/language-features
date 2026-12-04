@@ -1,22 +1,15 @@
 import type { GetDiagnosticResultItem } from "../../../../types/communication"
 
-import {
-    tpic,
-    Logger,
-    documents,
-    connection,
-    isTestingEnv,
-    limitedScriptLanguageFeatures
-} from "../state"
 import { getCompileResult } from "../compile"
 import { debounce } from "../../../../shared-util/sundry"
 import { getDiagnostic } from "qingkuai-language-service"
 import { TP_HANDLERS } from "../../../../shared-util/constant"
+import { tpic, Logger, documents, connection, limitedScriptLanguageFeatures } from "../state"
 
 export const publishDiagnostics = debounce(
     async (uri: string) => {
         const document = documents.get(uri)
-        if (!document || isTestingEnv) {
+        if (!document) {
             return null
         }
 

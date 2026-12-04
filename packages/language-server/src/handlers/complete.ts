@@ -14,8 +14,8 @@ import {
     ScriptCompletionDetail,
     resolveScriptBlockCompletion
 } from "qingkuai-language-service"
+import { tpic, documents, connection } from "../state"
 import { isString } from "../../../../shared-util/assert"
-import { tpic, documents, connection, isTestingEnv } from "../state"
 import { getCompileResult, getCompileResultByPath } from "../compile"
 import { LS_HANDLERS, ProjectKind, TP_HANDLERS } from "../../../../shared-util/constant"
 
@@ -46,7 +46,6 @@ export const complete: CompletionHandler = async ({ textDocument, position, cont
         cr,
         offset,
         trigger,
-        isTestingEnv,
         projectKind,
         insertSnippetOfDocument,
         getComponentTagCompletions,
