@@ -415,6 +415,7 @@ export function confirmTypesForCompileResult(
                     optional: isOptional
                 }
                 declaredSlots.set(slotName, slotDeclaration)
+                fileInfo.declaredSlotRanges.set(slotName, sourceRange)
 
                 const slotType = typeChecker.getNonNullableType(
                     typeChecker.getTypeOfSymbolAtLocation(slotProperty, sourceFile)

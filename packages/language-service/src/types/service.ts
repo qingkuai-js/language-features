@@ -122,6 +122,11 @@ export type FindScriptDefinitionsFunc = (
     pos: number
 ) => MaybePromise<FindDefinitionsResult | null>
 
+export type GetDeclaredSlotLocationFunc = (
+    fileName: string,
+    slotName: string
+) => MaybePromise<Pair<number> | null>
+
 export type GetScriptCompletionsFunc = (
     fileName: string,
     pos: number,
@@ -159,15 +164,14 @@ export type FindScriptTypeDefinitionsFunc = (
     pos: number
 ) => MaybePromise<FindDefinitionsResultItem[] | null>
 
-export type LSMessage = [number, string, string?]
-
-export type CodeLensKind = "implementation" | "reference" | "assignment"
-
-export type PrettierAndPlugins = [typeof Prettier, ...Array<string | Prettier.Plugin>]
-
 export type GetComponentTagCompletionsFunc = (
     fileName: string
 ) => MaybePromise<ComponentTagCompletionItem[]>
+
+export type LSMessage = [number, string, string?]
+export type CodeLensKind = "implementation" | "reference" | "assignment"
+export type PrettierAndPlugins = [typeof Prettier, ...Array<string | Prettier.Plugin>]
+
 export type InsertSnippetFunc = (item: string | InsertSnippetParams) => void
 export type GetUserPreferencesFunc = (fileName: string) => TS.UserPreferences
 export type GetQingkuaiConfigFunc = (fileName: string) => TsPluginQingkuaiConfig

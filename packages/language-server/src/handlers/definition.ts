@@ -1,9 +1,10 @@
 import type {
     FindDefinitionsResult,
     TPICCommonRequestParams,
-    FindDefinitionsResultItem
+    FindDefinitionsResultItem,
+    GetDeclaredSlotLocationParams
 } from "../../../../types/communication"
-import type { CompileResult } from "../../../../types/common"
+import type { Pair, CompileResult } from "../../../../types/common"
 import type { DefinitionHandler, TypeDefinitionHandler } from "../types/handlers"
 
 import { resolveFilePath } from "./file"
@@ -26,7 +27,8 @@ export const findDefinitions: DefinitionHandler = async ({ textDocument, positio
         offset,
         resolveFilePath,
         findScriptBlockDefinitions,
-        getCompileResultByPath
+        getCompileResultByPath,
+        getDeclaredSlotLocation
     )
 }
 
@@ -52,6 +54,16 @@ async function findScriptBlockDefinitions(
         pos,
         fileName: cr.filePath
     })
+}
+
+async function getDeclaredSlotLocation(
+    fileName: string,
+    slotName: string
+): Promise<Pair<number> | null> {
+    return await tpic.sendRequest<GetDeclaredSlotLocationParams, Pair<number> | null>(
+        TP_HANDLERS.GetDeclaredSlotLocation,
+        { fileName, slotName }
+    )
 }
 
 async function findScriptBlockTypeDefinitions(

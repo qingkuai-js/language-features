@@ -2,6 +2,7 @@ import type {
     ResolveFilePathFunc,
     GetCompileResultFunc,
     FindScriptDefinitionsFunc,
+    GetDeclaredSlotLocationFunc,
     FindScriptTypeDefinitionsFunc
 } from "../types/service"
 import type { CompileResult } from "../../../../types/common"
@@ -20,7 +21,8 @@ export async function findDefinitions(
     offset: number,
     resolveFilePath: ResolveFilePathFunc,
     findScriptDefinitions: FindScriptDefinitionsFunc,
-    getCompileResult?: GetCompileResultFunc
+    getCompileResult?: GetCompileResultFunc,
+    getDeclaredSlotLocation?: GetDeclaredSlotLocationFunc
 ) {
     if (cr.isPositionFlagSetAtIndex(PositionFlag.InStyle, offset)) {
         const cssRet = excuteCssCommonHandler("findDefinition", cr, offset)
@@ -84,13 +86,29 @@ export async function findDefinitions(
                 }
             }
 
-            // slot 标签处查找定义时返回所有同名出口（互斥分支中可能有多个同名 slot 节点）
             const onNameAttribute = surroundingAttribute?.name.raw === "name"
             const onStartTagName = !!tagNameRanges.start && offset < tagNameRanges.start[1]
             if (surroundingNode.tag === "slot" && (onStartTagName || onNameAttribute)) {
-                const slotNodes = cr.getSlotTemplateNodes(
-                    surroundingNodeContext.attributesMap.name?.value.raw ?? "default"
-                )
+                const slotName = surroundingNodeContext.attributesMap.name?.value.raw ?? "default"
+
+                // 声明了 Meta.slots 时，插槽名指向契约中声明的同名键
+                const declaredRange = getDeclaredSlotLocation
+                    ? await getDeclaredSlotLocation(cr.filePath, slotName)
+                    : null
+                if (declaredRange) {
+                    const targetRange = cr.getVscodeRange(...declaredRange)
+                    return [
+                        {
+                            targetRange,
+                            targetUri: cr.document.uri,
+                            targetSelectionRange: targetRange,
+                            originSelectionRange: originSelectionRange ?? targetRange
+                        } satisfies LocationLink
+                    ]
+                }
+
+                // 没有声明契约时返回所有同名出口（互斥分支中可能有多个同名 slot 节点）
+                const slotNodes = cr.getSlotTemplateNodes(slotName)
                 if (slotNodes.length > 1) {
                     return slotNodes.map(node => {
                         const nameAttribute = cr.getTemplateNodeContext(node).attributesMap.name

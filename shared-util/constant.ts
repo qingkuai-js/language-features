@@ -63,6 +63,7 @@ export enum TP_HANDLERS {
     FindComponentTagRange = "findComponentTagRange",
     ResolveCompletionItem = "resolveCompletionItem",
     GetAttributeCompletions = "getAttributeCompletions",
+    GetDeclaredSlotLocation = "getDeclaredSlotLocation",
     GetComponentTagCompletions = "getComponentTagCompletions",
     Retransmission = "retransmissionToQingkuaiLanguageServer"
 }

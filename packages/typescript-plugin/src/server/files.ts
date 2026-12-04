@@ -1,8 +1,10 @@
 import type {
     UpdateContentParams,
     ResolveFilePathParams,
-    TPICCommonRequestParams
+    TPICCommonRequestParams,
+    GetDeclaredSlotLocationParams
 } from "../../../../types/communication"
+import type { Pair } from "../../../../types/common"
 
 import { resolveProjectKind } from "./project-kind"
 import { refreshDiagnostics } from "./diagnostic/refresh"
@@ -14,6 +16,16 @@ export function attachGetAttributeCompletions() {
         TP_HANDLERS.GetAttributeCompletions,
         params => {
             return adapter.service.getAttributeCompletions(params)
+        }
+    )
+}
+
+export function attachGetDeclaredSlotLocation() {
+    tsPluginIpcServer.onRequest<GetDeclaredSlotLocationParams, Pair<number> | null>(
+        TP_HANDLERS.GetDeclaredSlotLocation,
+        params => {
+            const fileInfo = adapter.service.ensureGetQingkuaiFileInfo(params.fileName)
+            return fileInfo.declaredSlotRanges.get(params.slotName) ?? null
         }
     )
 }

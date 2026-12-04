@@ -221,6 +221,15 @@ describe("navigation/slot-attrs", function () {
         nodeAssert.deepStrictEqual(await referencesAt(child, "<slot", 1, -4), expectedReferences)
     })
 
+    it("definition: declared slots win over outlet names", async function () {
+        const doc = await openFixture("navigation", "slot-declared-nav.qk")
+        const expected = [`${fileNameOf(doc)}:${lineOf(doc, "main:")}`]
+
+        nodeAssert.deepStrictEqual(await definitionsAt(doc, '"main"', 1, -5), expected)
+        nodeAssert.deepStrictEqual(await definitionsAt(doc, 'name="main"', 1, -10), expected)
+        nodeAssert.deepStrictEqual(await definitionsAt(doc, "<slot", 1, -4), expected)
+    })
+
     it("definition/references: #slot usage in parent", async function () {
         nodeAssert.deepStrictEqual(await definitionsAt(parentA, '"main"', 1, -5), [
             `${fileNameOf(child)}:${lineOf(child, 'name="main"')}`

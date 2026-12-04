@@ -37,6 +37,11 @@ export interface FindComponentTagRangeParams {
     componentTag: string
 }
 
+export interface GetDeclaredSlotLocationParams {
+    fileName: string
+    slotName: string
+}
+
 export interface RetransmissionParams<T = any> {
     data: T
     name: string

@@ -16,8 +16,8 @@ import {
 import { INITIAL_VERSION } from "../constants"
 import { PositionFlag } from "qingkuai/compiler"
 import { isArray } from "../../../../shared-util/assert"
-import { getIdentifierDescriptionsMap } from "../util/qingkuai"
 import { traverseObject } from "../../../../shared-util/sundry"
+import { getIdentifierDescriptionsMap } from "../util/qingkuai"
 
 export class QingkuaiFileInfo {
     public isOpen = false
@@ -28,6 +28,9 @@ export class QingkuaiFileInfo {
     public componentNameApplied = false
     public lsDiagnostics: LSDiagnostic[] = []
     public erasedExportNames = new Set<string>()
+
+    // 插槽名 -> Meta.slots 中同名键的源码区间
+    public declaredSlotRanges = new Map<string, Pair<number>>()
 
     constructor(
         public code: string,
