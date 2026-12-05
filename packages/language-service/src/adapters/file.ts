@@ -150,6 +150,7 @@ export class FileInsertion {
         }
         newContent += this.fileInfo.code.slice(startIndex)
         this.updateContent(newContent)
+        this.nextAdjustSourceIndex = -1
         this.adjustIndexMap()
 
         for (const item of this.items) {
