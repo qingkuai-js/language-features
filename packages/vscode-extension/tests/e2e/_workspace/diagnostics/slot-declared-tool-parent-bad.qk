@@ -1,0 +1,7 @@
+<lang-ts>
+    import SlotToolChild from "./slot-declared-tool-child.qk"
+</lang-ts>
+
+<SlotToolChild>
+    <div #slot={slotCtx from "main"}>{slotCtx.nope}</div>
+</SlotToolChild>

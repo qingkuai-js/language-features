@@ -1,0 +1,8 @@
+<lang-ts>
+    import SlotToolChild from "./slot-declared-tool-child.qk"
+</lang-ts>
+
+<SlotToolChild>
+    <div #slot={slotCtx from "main"}>{slotCtx.actual}</div>
+    <div #slot={slotCtx from "footer"}>{slotCtx.year.toFixed()}</div>
+</SlotToolChild>

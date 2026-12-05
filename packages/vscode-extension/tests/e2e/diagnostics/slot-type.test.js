@@ -287,4 +287,42 @@ describe("diagnostics/slot-type", function () {
             { message: "invalid JSDoc Meta slot diagnostic did not arrive" }
         )
     })
+
+    it("accepts Meta slots declared with DeclareSlots", async function () {
+        const child = await openFixture("diagnostics", "slot-declared-tool-child.qk")
+        await waitForNoErrors(child.uri)
+
+        const good = await openFixture("diagnostics", "slot-declared-tool-parent-good.qk")
+        await waitForNoErrors(good.uri)
+
+        const footer = await openFixture("diagnostics", "slot-declared-tool-parent-footer.qk")
+        await waitForNoErrors(footer.uri)
+    })
+
+    it("reports undeclared members on DeclareSlots slot contexts", async function () {
+        await openFixture("diagnostics", "slot-declared-tool-child.qk")
+
+        const doc = await openFixture("diagnostics", "slot-declared-tool-parent-bad.qk")
+        await eventually(
+            () => {
+                const errs = diagnosticsOf(doc.uri).filter(
+                    d => d.severity === vscode.DiagnosticSeverity.Error
+                )
+                nodeAssert.ok(
+                    errs.some(d => /nope/.test(d.message)),
+                    `expected an undeclared member error on the DeclareSlots context, got: ${JSON.stringify(errs.map(d => d.message))}`
+                )
+                return true
+            },
+            { message: "DeclareSlots context type error diagnostic did not arrive" }
+        )
+    })
+
+    it("accepts JSDoc Meta slots declared with DeclareSlots", async function () {
+        const child = await openFixture("diagnostics", "slot-declared-tool-js-child.qk")
+        await waitForNoErrors(child.uri)
+
+        const doc = await openFixture("diagnostics", "slot-declared-tool-js-parent.qk")
+        await waitForNoErrors(doc.uri)
+    })
 })
