@@ -32,15 +32,15 @@ export async function findReferences(
             slotName = nameAttribute?.value.raw ?? "default"
             const outletNodes = cr.getSlotTemplateNodes(slotName)
             const firstNode = outletNodes[0] ?? surroundingNode
-            const firstNodeContext = cr.getTemplateNodeContext(firstNode)
-            offset = firstNodeContext.attributesMap.name
-                ? firstNodeContext.attributesMap.name.loc.start.index
+            const firstNameAttribute = cr.getTemplateNodeContext(firstNode).attributesMap.name
+            offset = firstNameAttribute?.value.raw
+                ? firstNameAttribute.loc.start.index
                 : firstNode.loc.start.index + 1
             for (const node of outletNodes.slice(1)) {
                 const outletNameAttribute = cr.getTemplateNodeContext(node).attributesMap.name
                 extraLocations.push({
                     uri: cr.document.uri,
-                    range: outletNameAttribute
+                    range: outletNameAttribute?.value.raw
                         ? cr.getVscodeRange(outletNameAttribute.loc)
                         : cr.getVscodeRange(node.loc.start.index + 1, node.loc.start.index + 5)
                 } satisfies Location)

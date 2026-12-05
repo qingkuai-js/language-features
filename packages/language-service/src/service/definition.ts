@@ -89,8 +89,14 @@ export async function findDefinitions(
             const onNameAttribute = surroundingAttribute?.name.raw === "name"
             const onStartTagName = !!tagNameRanges.start && offset < tagNameRanges.start[1]
             if (surroundingNode.tag === "slot" && (onStartTagName || onNameAttribute)) {
-                const slotName = surroundingNodeContext.attributesMap.name?.value.raw ?? "default"
+                const nameAttribute = surroundingNodeContext.attributesMap.name
+                const slotName = nameAttribute?.value.raw ?? "default"
                 const slotNodes = cr.getSlotTemplateNodes(slotName)
+
+                // 插槽名在虚拟代码中映射到 name 属性范围，查询前统一归一到属性开头的后一位
+                if (nameAttribute?.value.raw) {
+                    offset = nameAttribute.loc.start.index
+                }
 
                 // 没有声明契约时返回所有同名出口（互斥分支中可能有多个同名 slot 节点）；
                 // 声明了 Meta.slots 时原生定义只会命中其中一个，优先返回契约中声明的同名键
@@ -174,11 +180,11 @@ export async function findDefinitions(
         }
     }
 
-    // slot 标签名没有映射到插槽名，转发到 name 属性开头让 TypeScript 解析为 slots 类型里的同名键
+    // slot 的开始/结束标签名没有映射到插槽名，转发到 name 属性开头让 TypeScript 解析为契约中的同名键
     if (surroundingNode?.tag === "slot") {
         const nameAttribute = cr.getTemplateNodeContext(surroundingNode).attributesMap.name
-        if (nameAttribute && findTagNameRanges(surroundingNode, offset).start) {
-            offset = nameAttribute.name.loc.start.index + 1
+        if (nameAttribute?.value.raw && findTagNameRanges(surroundingNode, offset).start) {
+            offset = nameAttribute.loc.start.index
         }
     }
 

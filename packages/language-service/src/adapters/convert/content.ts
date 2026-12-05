@@ -124,7 +124,7 @@ export function confirmTypesForCompileResult(
         if (slotIndex === -1) {
             slotNames.push({
                 name: slotNameNode.text,
-                sourceRange: fileInfo.getSourceRange(slotNameNode)
+                sourceRange: fileInfo.getSourceRangeOfStringContent(slotNameNode)
             })
             slotIndex = slotNames.length - 1
             fileInfo.slotNames.push(slotNameNode.text)
@@ -292,7 +292,7 @@ export function confirmTypesForCompileResult(
             }
 
             const outletName = slotNames[slotIndex].name
-            const outletNameRange = fileInfo.getSourceRange(node.arguments[0])
+            const outletNameRange = fileInfo.getSourceRangeOfStringContent(node.arguments[0])
             if (outletNameRange) {
                 const nameRanges = fileInfo.slotOutletRanges.get(outletName) ?? []
                 fileInfo.slotOutletRanges.set(outletName, nameRanges)
@@ -473,20 +473,15 @@ export function confirmTypesForCompileResult(
                 continue
             }
 
+            const quotedName = stringify(name)
             const contextTypePrefix = `${LSU}.SlotContext<NonNullable<typeof ${metaInstanceId}["slots"][`
             if (fileInfo.isTS) {
                 insertion.setEditIndex(calleeEnd)
-                insertion.push(`<${contextTypePrefix}`)
-                insertion.push(stringify(name), nameRange)
-                insertion.push("]>>>")
+                insertion.push(`<${contextTypePrefix}"`)
+                insertion.push(quotedName.slice(1, -1), nameRange)
+                insertion.push(`"]>>>`)
                 insertion.flush()
             } else {
-                insertion.setEditIndex(context.getStart())
-                insertion.push(`((/** @type {${contextTypePrefix}`)
-                insertion.push(stringify(name), nameRange)
-                insertion.push("]>>} */ context) => context)(")
-                insertion.flush()
-
                 const closingSourceIndex = fileInfo.getSourceIndex(
                     insertion.getEditedIndex(context.getEnd())
                 )
@@ -496,6 +491,13 @@ export function confirmTypesForCompileResult(
                         : undefined
                 insertion.setEditIndex(context.getEnd())
                 insertion.push(")", contextEndSourceIndex)
+                insertion.flush()
+
+                // 包装层最后写入：内容映射覆盖 name 属性起点的映射，闭合括号的映射不能再盖回去
+                insertion.setEditIndex(context.getStart())
+                insertion.push(`((/** @type {${contextTypePrefix}"`)
+                insertion.push(quotedName.slice(1, -1), nameRange)
+                insertion.push(`"]>>} */ context) => context)(`)
                 insertion.flush()
             }
         }

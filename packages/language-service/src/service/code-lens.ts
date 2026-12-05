@@ -64,8 +64,8 @@ export async function getCodeLens(
             const firstNodeContext = cr.getTemplateNodeContext(slotNodes[0])
             const firstNameAttribute = firstNodeContext.attributesMap.name
             const interIndex = cr.getInterIndex(
-                firstNameAttribute
-                    ? firstNameAttribute.name.loc.start.index + 1
+                firstNameAttribute?.value.raw
+                    ? firstNameAttribute.loc.start.index
                     : slotNodes[0].loc.start.index + 1
             )
             for (const slotNode of slotNodes) {

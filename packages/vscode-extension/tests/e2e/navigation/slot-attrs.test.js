@@ -230,12 +230,65 @@ describe("navigation/slot-attrs", function () {
         nodeAssert.deepStrictEqual(await definitionsAt(doc, "<slot", 1, -4), expected)
     })
 
+    it("definition: declared contract property resolves to itself", async function () {
+        const doc = await openFixture("navigation", "slot-declared-nav.qk")
+        const links = await eventually(async () => {
+            const list = await vscode.commands.executeCommand(
+                "vscode.executeDefinitionProvider",
+                doc.uri,
+                posOf(doc, "main:", 1, -4)
+            )
+            return list && list.length ? list : null
+        })
+        const range = links[0].targetSelectionRange ?? links[0].range
+        nodeAssert.deepStrictEqual(
+            [range.start.line, range.start.character, range.end.line, range.end.character],
+            [3, 12, 3, 16],
+            `contract property definition should cover the property name itself, got: ${JSON.stringify(range)}`
+        )
+    })
+
+    it("references: declared outlet reference covers the name attribute", async function () {
+        const doc = await openFixture("navigation", "slot-declared-nav.qk")
+        const links = await eventually(async () => {
+            const list = await vscode.commands.executeCommand(
+                "vscode.executeReferenceProvider",
+                doc.uri,
+                posOf(doc, "main:", 1, -4)
+            )
+            return list && list.length ? list : null
+        })
+        const outlet = links.find(item => {
+            const uri = item.uri || item.targetUri
+            const range = item.range || item.targetSelectionRange
+            return uri.fsPath.endsWith("slot-declared-nav.qk") && range.start.line === 8
+        })
+        nodeAssert.ok(
+            outlet,
+            `expected a reference on the outlet line, got: ${JSON.stringify(links.map(item => (item.uri || item.targetUri).fsPath + ":" + (item.range || item.targetSelectionRange).start.line))}`
+        )
+        const range = outlet.range || outlet.targetSelectionRange
+        nodeAssert.deepStrictEqual(
+            [range.start.line, range.start.character, range.end.line, range.end.character],
+            [8, 6, 8, 17],
+            `outlet reference should cover the whole name attribute, got: ${JSON.stringify(range)}`
+        )
+    })
+
     it("definition: JSDoc declared slots win over outlet names", async function () {
         const doc = await openFixture("navigation", "slot-declared-nav-js.qk")
         const expected = [`${fileNameOf(doc)}:${lineOf(doc, "slots.main")}`]
 
-        nodeAssert.deepStrictEqual(await definitionsAt(doc, '"main"', 1, -5), expected)
-        nodeAssert.deepStrictEqual(await definitionsAt(doc, 'name="main"', 1, -10), expected)
+        const first = await eventually(async () => {
+            const places = await definitionsAt(doc, '"main"', 1, -5)
+            return places.length ? places : null
+        })
+        nodeAssert.deepStrictEqual(first, expected)
+        const second = await eventually(async () => {
+            const places = await definitionsAt(doc, 'name="main"', 1, -10)
+            return places.length ? places : null
+        })
+        nodeAssert.deepStrictEqual(second, expected)
     })
 
     it("definition: imported declared slots jump to the external contract", async function () {

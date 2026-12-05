@@ -84,6 +84,11 @@ export class QingkuaiFileInfo {
         })
     }
 
+    // 取字符串字面量的内容范围，排除引号
+    getSourceRangeOfStringContent(node: TS.StringLiteral): Pair<number> | undefined {
+        return this.getSourceRange([node.getStart() + 1, node.getEnd() - 1])
+    }
+
     getSourceRange(source: TS.Node | Pair<number>): Pair<number> | undefined {
         const [start, end] = isArray(source) ? source : [source.getStart(), source.getEnd()]
         const sourceEnd = this.getSourceIndex(end)
