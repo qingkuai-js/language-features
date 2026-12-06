@@ -1,4 +1,5 @@
 const vscode = require("vscode")
+const nodePath = require("node:path")
 const nodeAssert = require("node:assert")
 
 const { openFixture, posOf, eventually, diagnosticsOf } = require("../utils/helpers")
@@ -9,7 +10,7 @@ function locationList(defs) {
         const uri = l.uri || l.targetUri
         const range = l.range || l.targetSelectionRange || l.targetRange
         return {
-            file: uri.fsPath.split("/").pop(),
+            file: nodePath.basename(uri.fsPath),
             fsPath: uri.fsPath,
             line: range.start.line,
             character: range.start.character
@@ -126,7 +127,7 @@ describe("navigation/export-cases", function () {
             hasParentUsage(refs),
             `references of plain exported name should include the parent usage, got: ` +
                 JSON.stringify(
-                    refs.map(l => l.uri.fsPath.split("/").pop() + "@" + l.range.start.line)
+                    refs.map(l => nodePath.basename(l.uri.fsPath) + "@" + l.range.start.line)
                 )
         )
     })
@@ -141,7 +142,7 @@ describe("navigation/export-cases", function () {
             hasParentUsage(refs),
             `references of aliased exported name should include the parent usage, got: ` +
                 JSON.stringify(
-                    refs.map(l => l.uri.fsPath.split("/").pop() + "@" + l.range.start.line)
+                    refs.map(l => nodePath.basename(l.uri.fsPath) + "@" + l.range.start.line)
                 )
         )
     })
@@ -153,7 +154,7 @@ describe("navigation/export-cases", function () {
             hasParentUsage(refs),
             `references of declaration-site export should include the parent usage, got: ` +
                 JSON.stringify(
-                    refs.map(l => l.uri.fsPath.split("/").pop() + "@" + l.range.start.line)
+                    refs.map(l => nodePath.basename(l.uri.fsPath) + "@" + l.range.start.line)
                 )
         )
     })
@@ -165,7 +166,7 @@ describe("navigation/export-cases", function () {
             hasParentUsage(refs),
             `references of exported function should include the parent usage, got: ` +
                 JSON.stringify(
-                    refs.map(l => l.uri.fsPath.split("/").pop() + "@" + l.range.start.line)
+                    refs.map(l => nodePath.basename(l.uri.fsPath) + "@" + l.range.start.line)
                 )
         )
     })
@@ -177,7 +178,7 @@ describe("navigation/export-cases", function () {
             hasParentUsage(refs),
             `references of string-literal exported name should include the parent usage, got: ` +
                 JSON.stringify(
-                    refs.map(l => l.uri.fsPath.split("/").pop() + "@" + l.range.start.line)
+                    refs.map(l => nodePath.basename(l.uri.fsPath) + "@" + l.range.start.line)
                 )
         )
     })
@@ -191,7 +192,7 @@ describe("navigation/export-cases", function () {
             ),
             `references of the local declaration should include the export specifier, got: ` +
                 JSON.stringify(
-                    refs.map(l => l.uri.fsPath.split("/").pop() + "@" + l.range.start.line)
+                    refs.map(l => nodePath.basename(l.uri.fsPath) + "@" + l.range.start.line)
                 )
         )
     })
@@ -224,7 +225,7 @@ describe("navigation/export-cases", function () {
             refs.some(l => l.uri.fsPath.endsWith("export-js-parent.qk")),
             `references of JS exported value should include the parent usage, got: ` +
                 JSON.stringify(
-                    refs.map(l => l.uri.fsPath.split("/").pop() + "@" + l.range.start.line)
+                    refs.map(l => nodePath.basename(l.uri.fsPath) + "@" + l.range.start.line)
                 )
         )
     })
