@@ -24,9 +24,9 @@ The built-in `slots` object maps slot names to booleans: `true` when that slot w
 
 ## Rules
 
-1. Slot content can be any valid template content: text, elements, components, and directives (e.g. `#for`).
+1. Slot content can be any valid template content: text, elements, components, and directives (e.g. `#for`); a slot accepts a single node, so wrap multiple nodes with `qk:spread`.
 2. Slot content can access data only from the component scope where it is written; child data is reachable only through slot context.
-3. A slot without a `name` attribute is named `default`. Target slots with the `slot` directive `#slot={...}`; the name may be omitted when it is `default`.
+3. A slot without a `name` attribute is named `default`. Target slots with the `slot` directive `#slot={...}`; the name may be omitted when it is `default`. Within a single component, the `name` of each `<slot>` must be unique — duplicates trigger a compile error; same-named slot outlets in mutually exclusive branches of `#if`/`#elif`/`#else` or `#await`/`#then`/`#catch` are allowed.
 4. Child elements inside the `slot` tag are the slot's default (fallback) content, rendered when no slot content is passed from outside.
 5. Attributes added to the `slot` tag are passed as context to the slot content; receive them at the outlet via `identifier from "slotName"` or by destructuring `{{ a, b } from "slotName"}`.
 6. `#if={slots.footer}`-style checks let a component render parts of its structure conditionally on whether a specific slot was passed.
@@ -34,7 +34,7 @@ The built-in `slots` object maps slot names to booleans: `true` when that slot w
 ## Constraints
 
 - The `name` attribute on a `slot` tag is used only to specify the slot name; it is not passed into slot content.
-- Destructured context values usually lose their reactivity; a value that is itself a reactive complex structure keeps reactive property access.
+- Context objects and their destructured identifiers are reactive and follow the provider's data changes.
 - When slot content is text-only, or to avoid adding meaningless wrapper tags, use the `qk:spread` built-in element as a virtual parent.
 
 ## Examples

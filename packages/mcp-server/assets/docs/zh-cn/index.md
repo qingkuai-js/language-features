@@ -17,7 +17,7 @@ keywords: ["qingkuai", ".qk", "syntax", "指令", "引用属性", "组件", "响
 | `#for={item, index of source}` | 列表渲染，可遍历数字、数组、对象、字符串、`Set` 或 `Map`；迭代使用 `of`（绝不使用 `in`）；item/index 名称支持解构。 |
 | `#key={expr}` | `#for` 渲染节点的唯一标识；当列表项持有本地状态时应添加；键在同一列表内必须唯一。 |
 | `#await={promise}` | 在 `Promise` 决议前渲染占位内容。 |
-| `#then={res}` | 兑现时渲染；值是绑定兑现值的标识符（或解构）。 |
+| `#then={res}` | 成功时渲染；值是绑定结果值的标识符（或解构）。 |
 | `#catch={err}` | 拒绝时渲染；值是绑定拒绝原因的标识符（或解构）。 |
 | `#html` / `#html={conf}` | 将唯一的文本子节点作为 HTML 插入而非转义文本；可选配置 `{ escapeTags, escapeStyle, escapeScript }` 可让部分不受信标签保持转义。 |
 | `#target={sel}` / `#target={el}` | 将节点挂载到作为 CSS 选择器字符串或 `HTMLElement` 给出的父元素下。 |
