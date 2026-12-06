@@ -14,13 +14,13 @@
         "reinstall": "find . -name package-lock.json -not -path '*/node_modules/*' -delete && rm -rf node_modules packages/*/node_modules && pnpm install"
     },
     "devDependencies": {
-        "@rollup/plugin-commonjs": "^26.0.3",
+        "@rollup/plugin-commonjs": "^29.1.0",
         "@rollup/plugin-json": "^6.1.0",
         "@rollup/plugin-node-resolve": "^15.3.1",
         "@types/node": "catalog:",
         "fs-extra": "^11.3.4",
         "qingkuai": "catalog:",
-        "rimraf": "^6.0.1",
+        "rimraf": "^6.1.4",
         "rollup": "^4.34.9",
         "rollup-plugin-dts": "^6.2.1",
         "rollup-plugin-esbuild": "^6.2.1",
@@ -33,7 +33,25 @@
     },
     "pnpm": {
         "overrides": {
-            "commander": "^13.1.0"
+            "@hono/node-server": "^2.1.6",
+            "body-parser": "^2.4.0",
+            "brace-expansion@1": "1.1.21",
+            "brace-expansion@2": "2.1.7",
+            "brace-expansion@5": "5.0.12",
+            "commander": "^13.1.0",
+            "cross-spawn": "^7.1.2",
+            "diff": "^8.0.3",
+            "fast-uri": "^3.1.9",
+            "glob": "^14.0.7",
+            "hono": "^4.13.16",
+            "ip-address": "^10.7.4",
+            "minimatch": "^11.0.10",
+            "proxy-addr": "^2.0.8",
+            "qs": "^6.16.1",
+            "serialize-javascript": "^7.1.3",
+            "shell-quote": "^1.11.0",
+            "source-map-js": "^1.2.2",
+            "ws": "^8.23.0"
         },
         "patchedDependencies": {
             "emmet": "patches/emmet.patch"

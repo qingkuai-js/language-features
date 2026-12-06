@@ -5,7 +5,7 @@ import nodePath from "node:path"
 import nodeUrl from "node:url"
 import nodeChildProcess from "node:child_process"
 
-const VSCE = "vsce@2.15.0"
+const VSCE = "@vscode/vsce@4.1.1"
 const MIRROR = "https://registry.npmmirror.com"
 const ROOT = nodePath.resolve(import.meta.dirname, "..")
 const EXT_ROOT = nodePath.join(ROOT, "packages/vscode-extension")

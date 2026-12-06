@@ -34,9 +34,9 @@
         "qingkuai": "catalog:"
     },
     "devDependencies": {
-        "@modelcontextprotocol/inspector": "^0.22.0",
+        "@modelcontextprotocol/inspector": "^2.18.0",
         "@modelcontextprotocol/sdk": "catalog:",
-        "zod": "^4.3.6"
+        "zod": "^4.6.7"
     },
     "keywords": [
         "mcp",
