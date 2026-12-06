@@ -234,4 +234,16 @@ describe("hover/tips", function () {
             nodeAssert.strictEqual(ret, null, `(${line},${ch}) should have no entity hover`)
         }
     })
+
+    it("context binding hover marks it read-only", async function () {
+        const doc = await openFixture("hover", "context-binding.qk")
+        const offset = doc.getText().indexOf("{label}") + 1
+        const pos = doc.positionAt(offset)
+        const ret = await hoverAt(doc, pos.line, pos.character, h =>
+            /\(readonly binding\)/.test(valueOf(h))
+        )
+
+        assertRange(ret.range, pos.line, pos.character, pos.line, pos.character + "label".length)
+        nodeAssert.match(ret.value, /\(readonly binding\) const label/)
+    })
 })

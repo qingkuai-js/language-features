@@ -8,7 +8,6 @@ import type {
 } from "./common"
 import type TS from "typescript"
 import type { Range } from "vscode-languageserver/node"
-import type { ProjectKind } from "../shared-util/constant"
 
 export interface CompressedPositions {
     flags: Pair<number>[]
@@ -24,7 +23,6 @@ export interface ConfigPluginParms {
 export interface ConnectToTsServerParams {
     sockPath: string
     isReconnect: boolean
-    projectKind: ProjectKind
 }
 
 export interface RenameFileParams {
@@ -37,6 +35,11 @@ export type RenameFileResult = ApplyWorkspaceEditParams
 export interface FindComponentTagRangeParams {
     fileName: string
     componentTag: string
+}
+
+export interface GetDeclaredSlotLocationParams {
+    fileName: string
+    slotName: string
 }
 
 export interface RetransmissionParams<T = any> {
@@ -105,6 +108,7 @@ export interface ResolveCompletionParams {
 export interface FindReferenceResultItem {
     fileName: string
     range: Range
+    isDefinition?: boolean
 }
 
 export interface FindDefinitionsResultItem {

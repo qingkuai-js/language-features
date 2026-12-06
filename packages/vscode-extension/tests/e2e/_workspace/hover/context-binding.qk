@@ -1,0 +1,8 @@
+<lang-js>
+    let rows = [{ id: 1, label: "alpha" }]
+</lang-js>
+<ul>
+    <li #for={{ id, label } of rows}>
+        {label}
+    </li>
+</ul>

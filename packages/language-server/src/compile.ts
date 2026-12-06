@@ -8,13 +8,6 @@ import type { CompileResult } from "../../../types/common"
 import type { ASTLocation, TemplateNode } from "qingkuai/compiler"
 
 import {
-    tpic,
-    connection,
-    isTestingEnv,
-    tpicConnectedPromise,
-    limitedScriptLanguageFeatures
-} from "./state"
-import {
     compressPositions,
     recoverNumberArray,
     compressNumberArray
@@ -26,24 +19,22 @@ import { traverseObject } from "../../../shared-util/sundry"
 import { TextDocument } from "vscode-languageserver-textdocument"
 import { LS_HANDLERS, TP_HANDLERS } from "../../../shared-util/constant"
 import { isNull, isNumber, isUndefined } from "../../../shared-util/assert"
+import { tpic, connection, tpicConnectedPromise, limitedScriptLanguageFeatures } from "./state"
 
 const compileCache = new Map<string, Promise<CompileResult>>()
 const configCache = new Map<string, GetClientLanguageConfigResult>()
 
-// 以检查模式解析qk源码文件，版本相同时不会重复解析（测试时无需判断）
+// 以检查模式解析qk源码文件，版本相同时不会重复解析
 export async function getCompileResult(document: TextDocument) {
     const cached = await compileCache.get(document.uri)
-    const filePath = isTestingEnv ? document.uri : URI.parse(document.uri).fsPath
+    const filePath = URI.parse(document.uri).fsPath
 
     // 确保首次编译时机在语言服务器与ts插件成功建立ipc连接后
-    // 测试中始终提供最新版本的文档，无需验证文档版本是否发生改变
-    if (!isTestingEnv) {
-        if (tpicConnectedPromise.state === "pending") {
-            await tpicConnectedPromise
-        }
-        if (document.version === cached?.version && configCache.has(filePath)) {
-            return cached
-        }
+    if (tpicConnectedPromise.state === "pending") {
+        await tpicConnectedPromise
+    }
+    if (document.version === cached?.version && configCache.has(filePath)) {
+        return cached
     }
 
     const pms = (async () => {
@@ -74,7 +65,7 @@ export async function getCompileResult(document: TextDocument) {
             }
         } as const)
 
-        // 非测试环境下需要将最新的中间代码发送给typescript-plugin-qingkuai以更新快照
+        // 需要将最新的中间代码发送给typescript-plugin-qingkuai以更新快照
         if (!ret.isSynchronized) {
             await synchronizeContentToTypescriptPlugin()
             await getConfigurationOfFile()
@@ -84,7 +75,7 @@ export async function getCompileResult(document: TextDocument) {
 
         // 将编译结果同步到typescript-plugin-qingkuai
         async function synchronizeContentToTypescriptPlugin() {
-            if (!isTestingEnv && !limitedScriptLanguageFeatures) {
+            if (!limitedScriptLanguageFeatures) {
                 const idDescriptions: Record<string, string> = {}
                 traverseObject(compileResult.identifierStatusInfo, (key, info) => {
                     idDescriptions[key] = info.description

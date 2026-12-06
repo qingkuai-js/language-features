@@ -1,0 +1,7 @@
+<lang-ts>
+    import type { ComponentInstance } from "qingkuai"
+    import ExportTypeChild from "./export-type-child.qk"
+    let typeInst: ComponentInstance<typeof ExportTypeChild> = null
+</lang-ts>
+<ExportTypeChild &handle={typeInst} />
+<div>{typeInst.TypeOnly}</div>

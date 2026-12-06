@@ -128,11 +128,14 @@ export function proxyGetDefinitionAndBoundSpanToConvert(
             const node =
                 sourceFile && getNodeAtPositionWithin(sourceFile, firstDefinition.textSpan.start)
             if (node && isComponentFuncReturns(node)) {
-                originalRet.definitions = getDefinitionAndBoundSpan.call(
+                const redefined = getDefinitionAndBoundSpan.call(
                     languageService,
                     firstDefinition.fileName,
                     node.getStart()
                 )?.definitions
+                if (redefined?.length) {
+                    originalRet.definitions = redefined
+                }
             }
             if (!originalRet?.definitions) {
                 return

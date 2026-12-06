@@ -1,0 +1,5 @@
+<lang-ts>
+    import SlotChild from "./slot-child.qk"
+</lang-ts>
+
+<SlotChild></SlotChild>

@@ -9,8 +9,8 @@ import {
     CompletionItemTag,
     CompletionItemKind
 } from "vscode-languageserver-types"
+import { getTypeScript } from "qingkuai/compiler"
 import { isIndexesInvalid } from "../../../../../shared-util/qingkuai"
-import { getTypeScript, parseDirectiveValue } from "qingkuai/compiler"
 import { findTemplateAttribute, findTemplateNodeAt } from "../../util/qingkuai"
 
 export async function getAndProcessScriptBlockCompletions(
@@ -38,21 +38,22 @@ export async function getAndProcessScriptBlockCompletions(
 
     // 如果当前处于 #for 或 #slot 的 patterns 范围内，禁止逗号作为 commit character
     if (attribute?.name.raw === "#for" || attribute?.name.raw === "#slot") {
-        try {
+        const parsed = cr.getParsedDirective(attribute)
+        if (parsed) {
             const ts = getTypeScript()
             const offsetInDirectiveValue = offset - attribute.value.loc.start.index
-            for (const pattern of parseDirectiveValue(attribute)!.patterns) {
-                if (ts.isOmittedExpression(pattern) || !ts.isIdentifier(pattern.name)) {
+            for (const { node } of parsed.patterns) {
+                if (ts.isOmittedExpression(node) || !ts.isIdentifier(node.name)) {
                     continue
                 }
                 if (
-                    offsetInDirectiveValue >= pattern.getStart() &&
-                    offsetInDirectiveValue <= pattern.getEnd()
+                    offsetInDirectiveValue >= node.getStart() &&
+                    offsetInDirectiveValue <= node.getEnd()
                 ) {
                     unsetTriggerCharacters.add(",")
                 }
             }
-        } catch {}
+        }
     }
 
     let defaultEditRange: Range | undefined = undefined

@@ -1,0 +1,6 @@
+<lang-ts>
+    const exportedValue = 1
+    const localAlias = 2
+    export { exportedValue, localAlias as exposedAlias }
+</lang-ts>
+<div>{exportedValue} {localAlias}</div>

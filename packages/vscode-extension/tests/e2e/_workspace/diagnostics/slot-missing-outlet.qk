@@ -1,0 +1,8 @@
+<lang-ts>
+    interface Meta {
+        slots: {
+            main: (context: { title: string }) => void
+            footer?: (context: { year: number }) => void
+        }
+    }
+</lang-ts>

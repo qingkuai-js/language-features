@@ -1,0 +1,15 @@
+<lang-ts>
+    interface Props {
+        title: string
+        unused?: string
+    }
+
+    interface Meta {
+        props: Props
+        refs: {
+            el: HTMLElement
+        }
+    }
+</lang-ts>
+
+<div>{props.title}</div>

@@ -19,9 +19,10 @@ import type {
     Pair,
     MaybePromise,
     CompileResult,
-    ComponentInfo,
     QingkuaiConfiguration,
-    TsPluginQingkuaiConfig
+    TsPluginQingkuaiConfig,
+    AttributeCompletionItem,
+    ComponentTagCompletionItem
 } from "../../../../types/common"
 import type { QingkuaiFileInfo } from "../adapters/file"
 import type { ConfigParsingMessageKind } from "../enums"
@@ -99,6 +100,11 @@ export type GetScriptHoverFunc = (
     pos: number
 ) => MaybePromise<HoverTipResult | null>
 
+export type GetAttributeCompletionsFunc = (
+    fileName: string,
+    pos: number
+) => MaybePromise<AttributeCompletionItem[] | null>
+
 export type GetScriptBlockSignatureFunc = (
     fileName: string,
     pos: number,
@@ -115,6 +121,11 @@ export type FindScriptDefinitionsFunc = (
     cr: CompileResult,
     pos: number
 ) => MaybePromise<FindDefinitionsResult | null>
+
+export type GetDeclaredSlotLocationFunc = (
+    fileName: string,
+    slotName: string
+) => MaybePromise<Pair<number> | null>
 
 export type GetScriptCompletionsFunc = (
     fileName: string,
@@ -153,10 +164,12 @@ export type FindScriptTypeDefinitionsFunc = (
     pos: number
 ) => MaybePromise<FindDefinitionsResultItem[] | null>
 
+export type GetComponentTagCompletionsFunc = (
+    fileName: string
+) => MaybePromise<ComponentTagCompletionItem[]>
+
 export type LSMessage = [number, string, string?]
-
 export type CodeLensKind = "implementation" | "reference" | "assignment"
-
 export type PrettierAndPlugins = [typeof Prettier, ...Array<string | Prettier.Plugin>]
 
 export type InsertSnippetFunc = (item: string | InsertSnippetParams) => void
@@ -167,7 +180,6 @@ export type GetFormattingOptionsFunc = (fileName: string) => TS.FormatCodeSettin
 export type ShowReferencesCommandParams = QingkuaiCommandTypes.ShowReferencesParams
 export type CompileIntermidiateFunc = (path: string) => CompileIntermediateResult
 export type GetCssConfigFunc = (uri: string) => MaybePromise<HoverSettings | undefined>
-export type GetComponentInfosFunc = (fileName: string) => MaybePromise<ComponentInfo[]>
 export type ResolveFilePathFunc = (cr: CompileResult, path: string) => MaybePromise<string>
 export type GetScriptNavTreeFunc = (fileName: string) => MaybePromise<TS.NavigationTree | null>
 export type UpdateQingkuaiFileContentFunc = (fileInfo: QingkuaiFileInfo, newContent: string) => void

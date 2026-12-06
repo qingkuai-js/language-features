@@ -1,0 +1,7 @@
+<lang-js>
+    import SlotBranchesContextChild from "./slot-branches-context-child.qk"
+</lang-js>
+
+<SlotBranchesContextChild>
+    <div #slot={ctx from "main"}>{ctx.value}</div>
+</SlotBranchesContextChild>

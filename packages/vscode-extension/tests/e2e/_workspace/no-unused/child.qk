@@ -1,0 +1,8 @@
+<lang-ts>
+    import { ImportedType } from "./helper"
+    interface LocalType {
+        y: number
+    }
+    export { ImportedType, LocalType }
+</lang-ts>
+<div>type exports</div>

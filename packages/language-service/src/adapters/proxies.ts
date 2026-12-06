@@ -5,8 +5,8 @@ import type { AdapterPath, TsPluginQingkuaiConfig } from "../../../../types/comm
 import type { AdapterTsProject, ResolveModuleNameLiteralsFunc } from "../types/adapter"
 
 import {
-    proxyGetCompletionEntryDetailsToConvert,
-    proxyGetCompletionsAtPositionToConvert
+    proxyGetCompletionsAtPositionToConvert,
+    proxyGetCompletionEntryDetailsToConvert
 } from "./convert/completion"
 import {
     proxyGetDefinitionAndBoundSpanToConvert,
@@ -197,13 +197,15 @@ export function getOverrideResolveModuleLiterals(
 function proxyGetScriptSnapshot(adapter: TypescriptAdapter, languageServiceHost: AdapterTsProject) {
     const getScriptSnapshot = languageServiceHost.getScriptSnapshot
     languageServiceHost.getScriptSnapshot = fileName => {
-        const originalRet = getScriptSnapshot?.call(languageServiceHost, fileName)
-        if (!isQingkuaiFileName(fileName)) {
-            return originalRet
-        }
-        return adapter.ts.ScriptSnapshot.fromString(
-            adapter.service.ensureGetQingkuaiFileInfo(fileName).code
-        )
+        return adapter.runInHostCallback(() => {
+            const originalRet = getScriptSnapshot?.call(languageServiceHost, fileName)
+            if (!isQingkuaiFileName(fileName)) {
+                return originalRet
+            }
+            return adapter.ts.ScriptSnapshot.fromString(
+                adapter.service.ensureGetQingkuaiFileInfo(fileName).code
+            )
+        })
     }
 }
 
@@ -213,7 +215,9 @@ function proxyGetScriptVersion(adapter: TypescriptAdapter, languageServiceHost: 
         if (!isQingkuaiFileName(fileName)) {
             return getScriptVersion?.call(languageServiceHost, fileName) ?? ""
         }
-        return adapter.service.ensureGetQingkuaiFileInfo(fileName).version.toString()
+        return adapter.runInHostCallback(() => {
+            return adapter.service.ensureGetQingkuaiFileInfo(fileName).version.toString()
+        })
     }
 }
 
@@ -224,9 +228,13 @@ function proxyGetScriptKind(adapter: TypescriptAdapter, languageServiceHost: Ada
             if (!isQingkuaiFileName(fileName)) {
                 return getScriptKind.call(languageServiceHost, fileName)
             }
-            return adapter.service.ensureGetQingkuaiFileInfo(fileName).isTS
-                ? adapter.ts.ScriptKind.TS
-                : adapter.ts.ScriptKind.JS
+            return adapter.runInHostCallback(() => {
+                if (adapter.service.ensureGetQingkuaiFileInfo(fileName).isTS) {
+                    return adapter.ts.ScriptKind.TS
+                } else {
+                    return adapter.ts.ScriptKind.JS
+                }
+            })
         }
     }
 }
@@ -241,11 +249,14 @@ function proxyResolveModuleNameLiterals(
         return
     }
 
-    languageServiceHost.resolveModuleNameLiterals = getOverrideResolveModuleLiterals(
+    const resolver = getOverrideResolveModuleLiterals(
         adapter.ts,
         adapter.path,
         resolveModuleNameLiterals.bind(languageServiceHost),
         path => adapter.service.ensureGetQingkuaiFileInfo(path),
         path => adapter.getQingkuaiConfig(path)
     )
+    languageServiceHost.resolveModuleNameLiterals = (...args) => {
+        return adapter.runInHostCallback(() => resolver(...args))
+    }
 }

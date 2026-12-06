@@ -1,0 +1,12 @@
+<lang-js>
+    import ExportJsChild from "./export-js-child.qk"
+
+    /** @type {import("qingkuai").ComponentInstance<typeof ExportJsChild>} */
+    let jsInst = null
+
+    onAfterMount(() => {
+        console.log(jsInst.jsValue)
+    })
+</lang-js>
+<ExportJsChild &handle={jsInst} />
+<div>{jsInst.jsValue} {jsInst.jsHelper}</div>

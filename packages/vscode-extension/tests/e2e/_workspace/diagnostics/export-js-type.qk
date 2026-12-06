@@ -1,0 +1,5 @@
+<lang-js>
+    import { ExtType } from "./export-js-type-helper"
+    export { ExtType }
+</lang-js>
+<div>js type export</div>

@@ -1,0 +1,9 @@
+<lang-js>
+    /**
+     * @typedef {Object} Meta
+     * @property {Object} slots
+     * @property {(context: { title: string }) => void} slots.main
+     */
+    let slotTitle = "A"
+</lang-js>
+<slot name="main" !title={slotTitle}></slot>

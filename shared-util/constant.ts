@@ -48,6 +48,7 @@ export enum TP_HANDLERS {
     GetDiagnostic = "getDiagnostic",
     GetCompletion = "getCompletion",
     UpdateContent = "updateContent",
+    GetProjectKind = "getProjectKind",
     FindDefinition = "findDefinition",
     ResolveFilePath = "resolveFilePath",
     DidOpen = "didOpenQingkuaiDocument",
@@ -61,9 +62,10 @@ export enum TP_HANDLERS {
     WaitForTSCommand = "waitForTypescriptCommand",
     FindComponentTagRange = "findComponentTagRange",
     ResolveCompletionItem = "resolveCompletionItem",
-    GetComponentInfos = "getCompnentIdentifierInfos",
-    Retransmission = "retransmissionToQingkuaiLanguageServer",
-    InfferedProjectAsTypescript = "InfferedLanguageServerProjectAsTypescript"
+    GetAttributeCompletions = "getAttributeCompletions",
+    GetDeclaredSlotLocation = "getDeclaredSlotLocation",
+    GetComponentTagCompletions = "getComponentTagCompletions",
+    Retransmission = "retransmissionToQingkuaiLanguageServer"
 }
 
 export enum LS_HANDLERS {

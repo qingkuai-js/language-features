@@ -1,0 +1,5 @@
+<lang-js>
+    import { MemberUI } from "./member-ui"
+</lang-js>
+
+<MemberUI.MemberChild !title={"T"}></MemberUI.MemberChild>

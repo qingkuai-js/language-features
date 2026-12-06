@@ -1,0 +1,4 @@
+<lang-ts>
+    const unusedLocal = 1
+</lang-ts>
+<div>unused local</div>

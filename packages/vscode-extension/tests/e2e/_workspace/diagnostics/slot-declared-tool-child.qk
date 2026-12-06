@@ -1,0 +1,13 @@
+<lang-ts>
+    import type { DeclareSlots } from "qingkuai"
+
+    interface Meta {
+        slots: DeclareSlots<{
+            main: { actual: string }
+            footer?: { year: number }
+        }>
+    }
+    let actual = "a"
+</lang-ts>
+
+<slot name="main" !actual={actual}></slot>

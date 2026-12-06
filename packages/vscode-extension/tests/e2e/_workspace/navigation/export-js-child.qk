@@ -1,0 +1,7 @@
+<lang-js>
+    export const jsValue = 1
+    export function jsHelper() {
+        return "js"
+    }
+</lang-js>
+<p>{jsValue} {jsHelper}</p>

@@ -1,5 +1,5 @@
 import type TS from "typescript"
-import type { AdapterTsProject } from "../../types/adapter"
+import type { AdapterTsProject, AutoImportCompletionEntryData } from "../../types/adapter"
 
 import type {
     GetCompletionsParms,
@@ -9,6 +9,7 @@ import type {
 } from "../../../../../types/communication"
 import type { TypescriptAdapter } from "../adapter"
 import type { ScriptCompletionDetail, TextEditWithPosRange } from "../../types/service"
+import type { ComponentTagCompletionItem, TsNormalizedPath } from "../../../../../types/common"
 
 import {
     LSU_AND_DOT,
@@ -17,6 +18,7 @@ import {
     INVALID_COMPLETION_TEXT_LABELS
 } from "../../constants"
 import { ts } from "../state"
+import { stringify } from "../../../../../shared-util/sundry"
 import { constants as qingkuaiConstants } from "qingkuai/compiler"
 import { isIndexesInvalid } from "../../../../../shared-util/qingkuai"
 import { convertDisplayPartsToPlainTextWithLink } from "./documentation"
@@ -59,6 +61,84 @@ export function getAndConvertCompletionInfo(
         })
     }
     return { ...completionRes, entries: convertedEntries }
+}
+
+export function getAndConvertComponentTagCompletions(
+    adapter: TypescriptAdapter,
+    fileName: string
+): ComponentTagCompletionItem[] {
+    const filePath = adapter.getNormalizedPath(fileName)
+    const languageService = adapter.getDefaultLanguageService(filePath)
+    const program = adapter.getDefaultProgram(filePath)
+    const sourceFile = program?.getSourceFile(filePath)
+    if (!languageService || !sourceFile || !program) {
+        return []
+    }
+
+    const pos = sourceFile.getEnd()
+    const completionRes = languageService.getCompletionsAtPosition(
+        filePath,
+        pos,
+        {
+            ...adapter.getUserPreferences(filePath),
+            includeInsertTextCompletions: true,
+            includeCompletionsForModuleExports: true
+        },
+        adapter.getFormattingOptions(filePath)
+    )
+    if (!completionRes) {
+        return []
+    }
+
+    const items: ComponentTagCompletionItem[] = []
+    const typeChecker = program.getTypeChecker()
+    const resolveImportExtension = adapter.getQingkuaiConfig(filePath)?.resolveImportExtension
+    for (const entry of completionRes.entries) {
+        const targetFilePath = getComponentTargetFile(
+            adapter,
+            program,
+            typeChecker,
+            sourceFile,
+            entry
+        )
+
+        // 当前文件自身的默认导出不是可用候选
+        if (!targetFilePath || targetFilePath === filePath) {
+            continue
+        }
+
+        const targetFileInfo = adapter.service.ensureGetQingkuaiFileInfo(targetFilePath)
+        const item: ComponentTagCompletionItem = {
+            name: entry.name,
+            sortText: entry.sortText,
+            slotNames: targetFileInfo.slotNames
+        }
+        const data = entry.data as AutoImportCompletionEntryData | undefined
+
+        // 需要导入的候选才有导入语句；作用域内绑定已有导入，不附加编辑
+        if (data?.moduleSpecifier && data.exportName) {
+            const specifier = stringify(
+                resolveImportExtension && data.moduleSpecifier.endsWith(".qk")
+                    ? data.moduleSpecifier.slice(0, -3)
+                    : data.moduleSpecifier
+            )
+            const importBinding =
+                data.exportName === "default"
+                    ? entry.name
+                    : `{ ${data.exportName === entry.name ? entry.name : `${data.exportName} as ${entry.name}`} }`
+            item.detail =
+                `Add import from ${specifier}` +
+                `\n\n(property): default: ${targetFileInfo.defaultExportTypeStr}`
+            item.importEdits = [
+                {
+                    range: [0, 0],
+                    newText: `import ${importBinding} from ${specifier}`
+                }
+            ]
+        }
+        items.push(item)
+    }
+    return items
 }
 
 export function getAndConvertCompletionDetail(
@@ -159,7 +239,7 @@ export function getAndConvertCompletionDetail(
 
 // 防止 qingkuai 语言服务内部类型/工具方法出现在补全提示中
 export function proxyGetCompletionsAtPositionToConvert(
-    adapter: TypescriptAdapter,
+    _: TypescriptAdapter,
     project: AdapterTsProject
 ) {
     const languageService = project.getLanguageService()
@@ -179,11 +259,6 @@ export function proxyGetCompletionsAtPositionToConvert(
         )
         if (originalResult?.entries) {
             originalResult.entries = originalResult.entries.filter(entry => {
-                const sourceFileName = entry.data?.fileName
-                if (sourceFileName && isQingkuaiFileName(sourceFileName)) {
-                    entry.name =
-                        adapter.service.ensureGetQingkuaiFileInfo(sourceFileName).componentName
-                }
                 if (entry.name.startsWith(qingkuaiConstants.PRESERVED_IDPREFIX)) {
                     return false
                 }
@@ -258,6 +333,57 @@ function getScriptKindDetails(entry: TS.CompletionEntry) {
                 return entry.name + extModifier
             }
         }
+    }
+    return undefined
+}
+
+// 判断补全条目是否为 .qk 组件，成立时返回组件声明所在文件
+function getComponentTargetFile(
+    adapter: TypescriptAdapter,
+    program: TS.Program,
+    typeChecker: TS.TypeChecker,
+    sourceFile: TS.SourceFile,
+    entry: TS.CompletionEntry
+): TsNormalizedPath | undefined {
+    const data = entry.data as AutoImportCompletionEntryData | undefined
+    if (data?.fileName) {
+        if (isQingkuaiFileName(data.fileName)) {
+            return data.exportName === "default"
+                ? adapter.getNormalizedPath(data.fileName)
+                : undefined
+        }
+
+        const moduleFile = program.getSourceFile(data.fileName)
+        const moduleSymbol = moduleFile && typeChecker.getSymbolAtLocation(moduleFile)
+        const symbol =
+            moduleSymbol && data.exportName
+                ? typeChecker
+                      .getExportsOfModule(moduleSymbol)
+                      .find(item => item.name === data.exportName)
+                : undefined
+        return resolveComponentFile(adapter, typeChecker, symbol)
+    }
+
+    // 作用域内符号：已有导入的组件没有 auto-import 数据，靠别名链判定
+    const symbol = typeChecker.resolveName(entry.name, sourceFile, ts.SymbolFlags.Value, false)
+    return resolveComponentFile(adapter, typeChecker, symbol)
+}
+
+// 沿别名链解析到 .qk 默认导出对应的声明文件
+function resolveComponentFile(
+    adapter: TypescriptAdapter,
+    typeChecker: TS.TypeChecker,
+    symbol: TS.Symbol | undefined
+): TsNormalizedPath | undefined {
+    const visited = new Set<TS.Symbol>()
+    while (symbol && !visited.has(symbol)) {
+        if ((visited.add(symbol), !(symbol.flags & ts.SymbolFlags.Alias))) {
+            const declarationFile = symbol.declarations?.[0]?.getSourceFile()
+            return declarationFile && isQingkuaiFileName(declarationFile.fileName)
+                ? adapter.getNormalizedPath(declarationFile.fileName)
+                : undefined
+        }
+        symbol = typeChecker.getAliasedSymbol(symbol)
     }
     return undefined
 }

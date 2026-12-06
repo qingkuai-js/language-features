@@ -14,12 +14,14 @@ import type { Range } from "vscode-languageserver-types"
 import type { TsGetDiagsMethod } from "../../types/service"
 
 import {
+    isNumber,
     isString,
     debugAssert,
     isQingkuaiFileName,
     isNodeEnvironment
 } from "../../../../../shared-util/assert"
 import { QingkuaiNotFound } from "../../messages/error"
+import { getNodeAtPositionWithin, isInTopScope } from "../ts-ast"
 import { constants as qingkuaiConstants } from "qingkuai/compiler"
 import { isIndexesInvalid } from "../../../../../shared-util/qingkuai"
 
@@ -42,10 +44,33 @@ export function getAndConvertDiagnostics(adapter: TypescriptAdapter, fileName: s
     }
     diagnosticMethods.forEach(m => diagnostics.push(...languageService[m](fileName)))
 
+    // 类型导出被擦除后，其孤立的导入或类型声明会变成未使用，这类诊断在此忽略
+    // 只匹配顶层标识符，避免误伤函数内部同名的真实未使用声明
+    const sourceFile = program.getSourceFile(filePath)
+    const isErasedExportUnusedDiagnostic = (diagnostic: LSDiagnostic) => {
+        if (!sourceFile || !isNumber(diagnostic.start)) {
+            return false
+        }
+        if (diagnostic.code !== 6133 && diagnostic.code !== 6196) {
+            return false
+        }
+
+        const node = getNodeAtPositionWithin(sourceFile, diagnostic.start)
+        return !!(
+            node &&
+            adapter.ts.isIdentifier(node) &&
+            isInTopScope(node) &&
+            fileInfo.erasedExportNames.has(node.text)
+        )
+    }
+    const filteredDiagnostics = diagnostics.filter(
+        diagnostic => !isErasedExportUnusedDiagnostic(diagnostic)
+    )
+
     const correctLocDiagnostics = correctDiagnosticLoc(
         adapter.ts,
         fileInfo,
-        diagnostics,
+        filteredDiagnostics,
         () => {
             return program
         },

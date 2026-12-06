@@ -21,7 +21,7 @@ export type {
     UpdateContentParams,
     UpdateContentResult
 } from "../../../../types/communication"
-export type { Getter } from "../../../../types/util"
+export type { Getter, Setter } from "../../../../types/util"
 export type { TsNormalizedPath } from "../../../../types/common"
 export type { LSDiagnostic, FileReferenceOptions } from "../types/adapter"
 

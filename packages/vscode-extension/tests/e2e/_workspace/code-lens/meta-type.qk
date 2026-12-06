@@ -1,0 +1,9 @@
+<lang-ts>
+    type Meta = {
+        props: {
+            title: string
+        }
+    }
+</lang-ts>
+
+<div>{props.title}</div>

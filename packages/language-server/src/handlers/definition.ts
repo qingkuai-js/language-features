@@ -1,14 +1,15 @@
 import type {
     FindDefinitionsResult,
     TPICCommonRequestParams,
-    FindDefinitionsResultItem
+    FindDefinitionsResultItem,
+    GetDeclaredSlotLocationParams
 } from "../../../../types/communication"
-import type { CompileResult } from "../../../../types/common"
+import type { Pair, CompileResult } from "../../../../types/common"
 import type { DefinitionHandler, TypeDefinitionHandler } from "../types/handlers"
 
 import { resolveFilePath } from "./file"
-import { getCompileResult } from "../compile"
 import { TP_HANDLERS } from "../../../../shared-util/constant"
+import { getCompileResult, getCompileResultByPath } from "../compile"
 import { tpic, documents, limitedScriptLanguageFeatures } from "../state"
 import { findDefinitions as _findDefinitions } from "qingkuai-language-service"
 import { findTypeDefinitions as _findTypeDefinitions } from "qingkuai-language-service"
@@ -21,7 +22,14 @@ export const findDefinitions: DefinitionHandler = async ({ textDocument, positio
 
     const cr = await getCompileResult(document)
     const offset = document.offsetAt(position)
-    return _findDefinitions(cr, offset, resolveFilePath, findScriptBlockDefinitions)
+    return _findDefinitions(
+        cr,
+        offset,
+        resolveFilePath,
+        findScriptBlockDefinitions,
+        getCompileResultByPath,
+        getDeclaredSlotLocation
+    )
 }
 
 export const findTypeDefinitions: TypeDefinitionHandler = async (
@@ -46,6 +54,16 @@ async function findScriptBlockDefinitions(
         pos,
         fileName: cr.filePath
     })
+}
+
+async function getDeclaredSlotLocation(
+    fileName: string,
+    slotName: string
+): Promise<Pair<number> | null> {
+    return await tpic.sendRequest<GetDeclaredSlotLocationParams, Pair<number> | null>(
+        TP_HANDLERS.GetDeclaredSlotLocation,
+        { fileName, slotName }
+    )
 }
 
 async function findScriptBlockTypeDefinitions(

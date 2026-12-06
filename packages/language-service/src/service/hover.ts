@@ -1,6 +1,7 @@
 import type { Hover } from "vscode-languageserver-types"
 import type { CompileResult } from "../../../../types/common"
-import type { GetComponentInfosFunc, GetCssConfigFunc, GetScriptHoverFunc } from "../types/service"
+import type { HoverTipResult } from "../../../../types/communication"
+import type { GetCssConfigFunc, GetScriptHoverFunc } from "../types/service"
 
 import {
     findTagNameRanges,
@@ -15,22 +16,19 @@ import {
     findTagAttributeData,
     getDirectiveDocumentation
 } from "../data/element"
-import { PositionFlag, util } from "qingkuai/compiler"
-import { MarkupKind } from "vscode-languageserver-types"
+import { PositionFlag } from "qingkuai/compiler"
+import { markdownCodeBlockStartRE } from "../regular"
 import { eventModifiers } from "../data/event-modifier"
+import { MarkupKind } from "vscode-languageserver-types"
 import { createStyleSheetAndDocument } from "../util/css"
-import { mdCodeBlockGen } from "../../../../shared-util/docs"
 import { htmlEntities, htmlEntitiesKeys } from "../data/entity"
-import { isIndexesInvalid } from "../../../../shared-util/qingkuai"
 import { isEmptyString, isUndefined } from "../../../../shared-util/assert"
 
 export async function doHover(
     cr: CompileResult,
     offset: number,
-    isTestingEnv: boolean,
     getCssConfig: GetCssConfigFunc,
-    getScriptHover: GetScriptHoverFunc,
-    getComponentInfos: GetComponentInfosFunc
+    getScriptHover: GetScriptHoverFunc
 ): Promise<Hover | null> {
     const source = cr.document.getText()
     const currentNode = findTemplateNodeAt(cr.templateNodes, offset)
@@ -44,18 +42,14 @@ export async function doHover(
             return null
         }
 
-        const sourceStart = cr.getSourceIndex(tsHoverTip.range[0])
-        const sourceEnd = cr.getSourceIndex(tsHoverTip.range[1])
-        if (isIndexesInvalid(sourceStart, sourceEnd)) {
-            return null
-        }
-        return {
-            contents: {
+        const hover = convertScriptHover(cr, tsHoverTip)
+        if (cr.isPositionFlagSetAtIndex(PositionFlag.ContextIdentifier, offset)) {
+            hover.contents = {
                 kind: "markdown",
-                value: tsHoverTip.content
-            },
-            range: cr.getVscodeRange(sourceStart, sourceEnd)
+                value: prefixReadonlyBinding(tsHoverTip.content)
+            }
         }
+        return hover
     }
 
     if (cr.isPositionFlagSetAtIndex(PositionFlag.InStyle, offset)) {
@@ -69,22 +63,29 @@ export async function doHover(
     const tagNameRanges = findTagNameRanges(currentNode, offset)
     const tagTip = cr.config?.extensionConfig?.htmlHoverTip.includes("tag")
     if (tagTip && !isUndefined(tagNameRanges.start)) {
-        const hoverRange = cr.getVscodeRange(
-            ...tagNameRanges[offset <= tagNameRanges.start[1] ? "start" : "end"]!
-        )
-        if (!isTestingEnv && currentNode.componentTag) {
-            for (const info of await getComponentInfos(cr.filePath)) {
-                if (info.imported && info.name === currentNode.componentTag) {
-                    return {
-                        contents: {
-                            kind: "markdown",
-                            value: mdCodeBlockGen("ts", `${info.name} satisfies ${info.type}`)
-                        },
-                        range: hoverRange
-                    }
-                }
+        const onEndTagName = !!tagNameRanges.end && offset >= tagNameRanges.end[0]
+        const hoverRange = cr.getVscodeRange(...tagNameRanges[onEndTagName ? "end" : "start"]!)
+        if (currentNode.componentTag) {
+            const tagNameStart = tagNameRanges.start[0]
+            const relativeIndex = offset - (onEndTagName ? tagNameRanges.end![0] : tagNameStart)
+            const tsHoverTip = await getScriptHover!(
+                cr.filePath,
+                cr.getInterIndex(tagNameStart + relativeIndex)
+            )
+            const hover = tsHoverTip && convertScriptHover(cr, tsHoverTip)
+            if (!hover) {
+                return null
             }
-            return null
+            if (onEndTagName) {
+                const endTagNameStart = tagNameRanges.end![0]
+                const startOffset = tsHoverTip.range[0] - tagNameStart
+                const endOffset = tsHoverTip.range[1] - tagNameStart
+                hover.range = cr.getVscodeRange(
+                    endTagNameStart + startOffset,
+                    endTagNameStart + endOffset
+                )
+            }
+            return hover
         }
 
         const tagData = findTagData(currentNode.tag)
@@ -123,29 +124,23 @@ export async function doHover(
             return null
         }
 
-        if (!isTestingEnv && currentNode.componentTag) {
-            const componentInfo = (await getComponentInfos(cr.filePath)).filter(info => {
-                return info.name === currentNode.componentTag
-            })[0]
-            for (const attr of componentInfo?.attributes || []) {
-                if (
-                    (attributeName.startsWith("&") && attr.kind !== "Refs") ||
-                    (!attributeName.startsWith("&") && attr.kind !== "Props")
-                ) {
-                    continue
-                }
-                if (attr.name === util.kebab2Camel(attributeName.replace(/^[!@&]/, ""))) {
-                    const desc = `${attr.kind === "Refs" ? "reference " : ""}property`
-                    return {
-                        contents: {
-                            kind: "markdown",
-                            value: mdCodeBlockGen("ts", `(${desc}) ${attr.name}: ${attr.type}`)
-                        },
-                        range: cr.getVscodeRange(nameStartIndex, nameEndIndex)
-                    }
-                }
+        if (currentNode.componentTag) {
+            const tsHoverTip = await getScriptHover!(
+                cr.filePath,
+                cr.getInterIndex(nameStartIndex + 1)
+            )
+            return tsHoverTip ? convertScriptHover(cr, tsHoverTip) : null
+        }
+
+        // slot 标签除 name 外的属性都属于插槽上下文，与组件属性一样交给 TS 悬停
+        if (currentNode.tag === "slot") {
+            if (!/^[@&]|^!?name$/.test(attributeName)) {
+                const tsHoverTip = await getScriptHover!(
+                    cr.filePath,
+                    cr.getInterIndex(nameStartIndex + 1)
+                )
+                return tsHoverTip ? convertScriptHover(cr, tsHoverTip) : null
             }
-            return null
         }
 
         if (!attrTip) {
@@ -246,4 +241,18 @@ export async function doHover(
         }
     }
     return null
+}
+
+function convertScriptHover(cr: CompileResult, tsHoverTip: HoverTipResult): Hover {
+    return {
+        contents: {
+            kind: "markdown",
+            value: tsHoverTip.content
+        },
+        range: cr.getVscodeRange(...tsHoverTip.range)
+    }
+}
+
+function prefixReadonlyBinding(content: string) {
+    return content.replace(markdownCodeBlockStartRE, match => `${match}(readonly binding) `)
 }

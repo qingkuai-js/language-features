@@ -1,0 +1,6 @@
+<lang-js>
+    let slotTitle = "A"
+    let slotCount = 1
+    let active = true
+</lang-js>
+<slot name="main" !title={slotTitle} !count={slotCount} !active kind="box"></slot>

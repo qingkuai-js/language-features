@@ -4,7 +4,7 @@ import type { RenameLocationItem, TPICCommonRequestParams } from "../../../../ty
 
 import { TP_HANDLERS } from "../../../../shared-util/constant"
 import { getCompileResult, getCompileResultByPath } from "../compile"
-import { tpic, documents, isTestingEnv, limitedScriptLanguageFeatures } from "../state"
+import { tpic, documents, limitedScriptLanguageFeatures } from "../state"
 import { rename as _rename, prepareRename as _prepareRename } from "qingkuai-language-service"
 
 export const rename: RenameHandler = async ({ textDocument, position, newName }, token) => {
@@ -33,7 +33,7 @@ async function renameInScriptBlock(
     fileName: string,
     pos: number
 ): Promise<RenameLocationItem[] | null> {
-    if (isTestingEnv || limitedScriptLanguageFeatures) {
+    if (limitedScriptLanguageFeatures) {
         return null
     }
     return await tpic.sendRequest<TPICCommonRequestParams>(TP_HANDLERS.Rename, { fileName, pos })

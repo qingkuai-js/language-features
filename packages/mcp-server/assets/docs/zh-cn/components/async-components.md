@@ -5,14 +5,14 @@ keywords: ["async component", "lazy load", "dynamic import", "#await", "#then", 
 
 # 异步组件
 
-异步组件只在需要时加载，减小初始打包体积。组件标签可以绑定兑现值为组件的 Promise 或动态 `import()` 的结果。两种渲染方式：直接渲染（标签绑定 Promise）与指令渲染（`#await`/`#then`/`#catch` 提供加载/失败状态）。
+异步组件只在需要时加载，减小初始打包体积。组件标签可以绑定结果为组件的 Promise 或动态 `import` 的结果。两种渲染方式：直接渲染（标签绑定 Promise）与指令渲染（`#await`/`#then`/`#catch` 提供加载/失败状态）。
 
 ## 语法
 
 | 形式 | 语法 | 含义 |
 |---|---|---|
 | 直接：动态导入 | `const AsyncModule = import("./AsyncModule.qk")` 然后 `<AsyncModule />` | 运行时从决议后的模块中取出组件 |
-| 直接：自定义 Promise | `const AsyncPanel = new Promise(resolve => resolve(SyncPanel))` 然后 `<AsyncPanel />` | 任何兑现值为组件的 Promise 都可以 |
+| 直接：自定义 Promise | `const AsyncPanel = new Promise(resolve => resolve(SyncPanel))` 然后 `<AsyncPanel />` | 任何结果为组件的 Promise 都可以 |
 | 直接：异步返回 | `const CurrentView = getComponent()`，其中 `getComponent` 为异步函数 | 按条件决定加载哪个组件 |
 | 指令：异步处理 | `<div #await={import("./Component.qk")}>Loading...</div>` + `<qk:spread #then={Module}><Module.default /></qk:spread>` + `<div #catch>...</div>` | 加载状态、决议后渲染、失败兜底 |
 | 模块 vs 组件 | `<Module.default />`、直接使用 `<Module />`，或 `#then={{default: Component}}` 解构 | 均支持 |

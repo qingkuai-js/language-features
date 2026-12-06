@@ -28,10 +28,10 @@ Directives are `#`-prefixed special attributes that tell the compiler how to gen
 4. For objects and `Map`, `item` is the value and `index` is the key.
 5. The `#for` source uses `of`, never `in` — `in` is a JavaScript operator and would make the directive value ambiguous.
 6. Add `#key` when list-rendered elements hold local DOM state (e.g. input values), so nodes are tracked by identity instead of index across insert/remove/reorder.
-7. `#await={promise}` renders its tag while waiting; `#then` renders on fulfillment, `#catch` on rejection. Resolved/rejected values are received via an identifier or destructuring in the directive value.
+7. `#await={promise}` renders its tag while waiting; `#then` renders on fulfillment, `#catch` on rejection. The `#then` context is the fulfilled value; the `#catch` context is the rejection reason.
 8. When no waiting UI is needed, `#await` and `#then` may be placed on the same tag.
 9. `#html` renders text as an HTML fragment (regular interpolation only updates `textContent` with escaping). Its optional value is `Partial<{ escapeTags: string[], escapeStyle: boolean, escapeScript: boolean }>` for keeping partially trusted content escaped.
-10. `#target` mounts the node under another parent element (e.g. full-screen modals); its value is a CSS selector string or an `HTMLElement`.
+10. `#target` mounts the node under another parent element (e.g. full-screen modals); its value is a CSS selector string or an `HTMLElement`. It supports dynamic binding: pass reactive state as the value to switch the mount target at runtime.
 11. `#scope` passes the parent component's scope attribute to the child's root element so that parent styles can override the child component. It composes along the ancestor chain — each `#scope` adds its component's scope attribute to the final root element.
 12. When the child's root node is `qk:spread` or another component (no real DOM element), `#scope` walks in and attaches to the first real element.
 13. `qk:spread` is a virtual mounting point for directives: it renders nothing, lets one directive apply to all child nodes (including text nodes), and avoids meaningless wrapper elements.
@@ -43,6 +43,8 @@ Directives are `#`-prefixed special attributes that tell the compiler how to gen
 - A tag using `#html` may contain only one text child node; otherwise the compiler throws a fatal error.
 - `#scope` works only on component tags, reaches only the child's root element (never deeper, for runtime performance).
 - `#target` accepts only a CSS selector string or an `HTMLElement`.
+- Context identifiers declared by directives are read-only bindings: assigning to them causes a compile error, and the same identifier cannot be declared twice in one directive pattern.
+- `#target` moves nodes without converting them; moving across namespaces (e.g. between SVG and HTML) prevents the content from rendering, and a runtime warning is printed in development mode.
 
 ## Examples
 

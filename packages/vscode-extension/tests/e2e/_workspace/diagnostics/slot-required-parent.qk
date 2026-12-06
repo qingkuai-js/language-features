@@ -1,0 +1,5 @@
+<lang-ts>
+    import SlotRequiredChild from "./slot-required-child.qk"
+</lang-ts>
+
+<SlotRequiredChild></SlotRequiredChild>

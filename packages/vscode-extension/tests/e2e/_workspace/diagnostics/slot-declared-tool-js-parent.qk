@@ -1,0 +1,7 @@
+<lang-js>
+    import SlotToolJsChild from "./slot-declared-tool-js-child.qk"
+</lang-js>
+
+<SlotToolJsChild>
+    <div #slot={slotCtx from "main"}>{slotCtx.actual.toUpperCase()}</div>
+</SlotToolJsChild>

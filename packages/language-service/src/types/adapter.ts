@@ -27,6 +27,19 @@ export interface ExtractedSlotContext {
     valueType: string
 }
 
+export interface ExtractedSlotOutlet {
+    name: string
+    calleeEnd: number
+    nameRange?: Pair<number>
+    context: TS.ObjectLiteralExpression
+}
+
+export interface ExtractedSlotDeclaration {
+    optional: boolean
+    sourceRange: Pair<number>
+    contextType?: TS.Type
+}
+
 export interface GlobalTypeItem {
     type: TS.Type
     isExternal: boolean
@@ -36,6 +49,22 @@ export interface GlobalTypeItem {
 
 export interface SetStateOptions {
     ts: typeof TS
+}
+
+export interface FileReferenceOptions {
+    recursive?: boolean
+    justOpening?: boolean
+}
+
+export interface FileInsertionItem {
+    content: string
+    sourceRange?: Pair<number>
+}
+
+export interface AutoImportCompletionEntryData {
+    fileName?: string
+    exportName?: string
+    moduleSpecifier?: string
 }
 
 export type LSDiagnostic = TS.Diagnostic & {
@@ -66,14 +95,4 @@ export interface AdapterTsProject {
     getScriptVersion?: TS.LanguageServiceHost["getScriptVersion"]
     getScriptSnapshot?: TS.LanguageServiceHost["getScriptSnapshot"]
     resolveModuleNameLiterals?: TS.LanguageServiceHost["resolveModuleNameLiterals"]
-}
-
-export interface FileReferenceOptions {
-    recursive?: boolean
-    justOpening?: boolean
-}
-
-export interface FileEditItem {
-    content: string
-    sourceRange?: Pair<number>
 }

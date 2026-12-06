@@ -1,11 +1,13 @@
 import type { Range } from "vscode-languageserver-types"
 import type { GetCompileResultFunc } from "../types/service"
 import type { ProjectKind } from "../../../../shared-util/constant"
-import type { Pair, PrettierConfiguration } from "../../../../types/common"
 import type { CompileIntermediateResult, TemplateNode } from "qingkuai/compiler"
+import type { Pair, PrettierConfiguration, AdapterPath } from "../../../../types/common"
 
+import { util as qingkuaiUtils } from "qingkuai/compiler"
 import { isEmptyString } from "../../../../shared-util/assert"
 import { traverseObject } from "../../../../shared-util/sundry"
+import { nonAlphanumericRE, leadingLetterRE, leadingNonAlphanumericRE } from "../regular"
 
 // 整理自动添加的import语句的格式
 export function formatImportStatement(
@@ -104,8 +106,18 @@ export function findTagNameRanges(
             findRes.end = [endTagNameStartIndex, endTagNameStartIndex + tagLen]
         }
     }
-
     return findRes
+}
+
+// 从 qk 文件路径推导组件名
+export function getComponentNameFromFilePath(filePath: string, path: AdapterPath) {
+    const base = path.base(filePath)
+    const ext = path.ext(base)
+    const withoutExt = ext.toLowerCase() === ".qk" ? base.slice(0, -ext.length) : base
+    const name = qingkuaiUtils
+        .kebab2Camel(withoutExt.replace(leadingNonAlphanumericRE, ""), true)
+        .replace(nonAlphanumericRE, "")
+    return leadingLetterRE.test(name) ? name : ""
 }
 
 export function getIdentifierDescriptionsMap(compileRes: CompileIntermediateResult) {

@@ -1,0 +1,10 @@
+<lang-js>
+    /**
+     * @typedef {Object} Meta
+     * @property {Object} slots
+     * @property {string} slots.main
+     */
+    let actual = "a"
+</lang-js>
+
+<slot name="main"></slot>

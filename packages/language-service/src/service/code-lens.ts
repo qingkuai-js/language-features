@@ -20,29 +20,27 @@ export async function getCodeLens(
     getCodeLensConfig: GetCodeLensConfigFunc
 ): Promise<CodeLens[] | null> {
     const tsNavigationTree = await getScriptNavTree(cr.filePath)
-    if (!tsNavigationTree?.childItems?.length) {
-        return null
-    }
-
     const codeLenses: CodeLens[] = []
     const codeLensConfig = await getCodeLensConfig(cr.uri, cr.scriptLanguageId)
-    ;(function walkTsNavigationTree(navigation: TS.NavigationTree, parent?: TS.NavigationTree) {
-        getCodeLensTypesForNavigationTree(codeLensConfig, navigation, parent).forEach(type => {
-            const range = getVscodeRangeOfTsNavigationTree(navigation, cr)
-            if (range) {
-                codeLenses.push({
-                    range,
-                    data: {
-                        type,
-                        fileName: cr.filePath,
-                        position: range.start,
-                        interIndex: cr.getInterIndex(cr.document.offsetAt(range.start))
-                    } satisfies CodeLensData
-                })
-            }
-        })
-        navigation.childItems?.forEach(child => walkTsNavigationTree(child, navigation))
-    })(tsNavigationTree)
+    if (tsNavigationTree?.childItems?.length) {
+        ;(function walkTsNavigationTree(navigation: TS.NavigationTree, parent?: TS.NavigationTree) {
+            getCodeLensTypesForNavigationTree(codeLensConfig, navigation, parent).forEach(type => {
+                const range = getVscodeRangeOfTsNavigationTree(navigation, cr)
+                if (range) {
+                    codeLenses.push({
+                        range,
+                        data: {
+                            type,
+                            fileName: cr.filePath,
+                            position: range.start,
+                            interIndex: cr.getInterIndex(cr.document.offsetAt(range.start))
+                        } satisfies CodeLensData
+                    })
+                }
+            })
+            navigation.childItems?.forEach(child => walkTsNavigationTree(child, navigation))
+        })(tsNavigationTree)
+    }
 
     if (
         cr.scriptDescriptor.existing &&
@@ -62,26 +60,35 @@ export async function getCodeLens(
 
     if (cr.config?.extensionConfig.additionalCodeLens.includes("slot")) {
         for (const name of cr.slotNames) {
-            let range: Range
-            const slotNode = cr.getSlotTemplateNode(name)!
-            const slotNodeContext = cr.getTemplateNodeContext(slotNode)
-            if (!slotNodeContext.attributesMap.name) {
-                range = cr.getVscodeRange(
-                    slotNode.loc.start.index + 1,
-                    slotNode.loc.start.index + 5
-                )
-            } else {
-                range = cr.getVscodeRange(slotNodeContext.attributesMap.name.loc)
+            const slotNodes = cr.getSlotTemplateNodes(name)
+            const firstNodeContext = cr.getTemplateNodeContext(slotNodes[0])
+            const firstNameAttribute = firstNodeContext.attributesMap.name
+            const interIndex = cr.getInterIndex(
+                firstNameAttribute?.value.raw
+                    ? firstNameAttribute.loc.start.index
+                    : slotNodes[0].loc.start.index + 1
+            )
+            for (const slotNode of slotNodes) {
+                let range: Range
+                const nodeContext = cr.getTemplateNodeContext(slotNode)
+                if (!nodeContext.attributesMap.name) {
+                    range = cr.getVscodeRange(
+                        slotNode.loc.start.index + 1,
+                        slotNode.loc.start.index + 5
+                    )
+                } else {
+                    range = cr.getVscodeRange(nodeContext.attributesMap.name.loc)
+                }
+                codeLenses.push({
+                    range,
+                    data: {
+                        type: "assignment",
+                        fileName: cr.filePath,
+                        position: range.start,
+                        interIndex
+                    } satisfies CodeLensData
+                })
             }
-            codeLenses.push({
-                range,
-                data: {
-                    type: "assignment",
-                    fileName: cr.filePath,
-                    position: range.start,
-                    interIndex: cr.getInterIndex(cr.document.offsetAt(range.start))
-                } satisfies CodeLensData
-            })
         }
     }
 
@@ -102,6 +109,10 @@ export async function resolveCodeLens(
     )
 
     findResult?.forEach(item => {
+        // 声明位置不参与引用/赋值计数
+        if (item.isDefinition) {
+            return
+        }
         // 过滤掉与当前位置相同的项目
         if (
             item.fileName !== data.fileName ||

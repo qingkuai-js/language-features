@@ -1,0 +1,15 @@
+<lang-ts>
+    interface Meta {
+        slots: {
+            noParameter: () => void
+            twoParameters: (first: { a: string }, second: { b: string }) => void
+            nonObject: (context: string) => void
+            restParameter: (...contexts: { a: string }[]) => void
+        }
+    }
+</lang-ts>
+
+<slot name="noParameter"></slot>
+<slot name="twoParameters"></slot>
+<slot name="nonObject"></slot>
+<slot name="restParameter"></slot>

@@ -1,0 +1,16 @@
+<lang-ts>
+    import { extValue } from "./export-helper"
+    export let exportCount = reactive(0)
+    const plainValue = "plain"
+    export { plainValue }
+    const localValue = 1
+    export { localValue as exposedName }
+    const dashValue = 2
+    export { dashValue as "x-y" }
+    export const declaredValue = 3
+    export { extValue }
+    export function helperFn() {
+        return "helper"
+    }
+</lang-ts>
+<p>{exportCount} {plainValue} {localValue} {dashValue} {declaredValue} {extValue} {helperFn}</p>

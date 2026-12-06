@@ -1,0 +1,5 @@
+<lang-js>
+    let expanded = true
+</lang-js>
+<div #if={expanded}><slot></slot></div>
+<div #else><slot></slot></div>

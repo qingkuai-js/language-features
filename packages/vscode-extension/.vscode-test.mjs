@@ -31,9 +31,10 @@ nodeFs.cpSync(nodePath.join(extRoot, "tests/e2e/_workspace"), workspaceDir, {
 })
 
 if (process.env.QK_E2E_TSCONFIG) {
+    // 组件补全用例包含 JS 模式的 qk 组件，按原生规则导入 JS 模块需要开启 allowJs
     nodeFs.writeFileSync(
         nodePath.join(workspaceDir, "tsconfig.json"),
-        JSON.stringify({ compilerOptions: {} }, null, 4) + "\n",
+        JSON.stringify({ compilerOptions: { allowJs: true } }, null, 4) + "\n",
         "utf-8"
     )
 }

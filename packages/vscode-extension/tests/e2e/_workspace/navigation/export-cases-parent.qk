@@ -1,0 +1,14 @@
+<lang-ts>
+    import type { ComponentInstance } from "qingkuai"
+    import ExportCasesChild from "./export-cases-child.qk"
+    let inst: ComponentInstance<typeof ExportCasesChild> = null
+</lang-ts>
+<ExportCasesChild &handle={inst}>
+    <span>{inst.exportCount}</span>
+    <span>{inst.plainValue}</span>
+    <span>{inst.exposedName}</span>
+    <span>{inst["x-y"]}</span>
+    <span>{inst.declaredValue}</span>
+    <span>{inst.extValue}</span>
+    <span>{inst.helperFn}</span>
+</ExportCasesChild>

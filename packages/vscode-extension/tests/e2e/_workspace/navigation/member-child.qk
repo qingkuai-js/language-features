@@ -1,0 +1,9 @@
+<lang-ts>
+    interface Meta {
+        props: {
+            title: string
+        }
+    }
+</lang-ts>
+
+<p>member child</p>

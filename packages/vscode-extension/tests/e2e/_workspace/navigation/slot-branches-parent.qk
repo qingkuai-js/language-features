@@ -1,0 +1,6 @@
+<lang-js>
+    import Child from "./slot-branches-child.qk"
+</lang-js>
+<Child>
+    <span #slot={"default"}>content</span>
+</Child>

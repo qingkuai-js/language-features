@@ -1,0 +1,10 @@
+<lang-ts>
+    interface Meta {
+        slots: {
+            main: (context: { value: number }) => void
+        }
+    }
+    let expanded = true
+</lang-ts>
+<div #if={expanded}><slot name="main" !value={1}></slot></div>
+<div #else><slot name="main" !value={2}></slot></div>

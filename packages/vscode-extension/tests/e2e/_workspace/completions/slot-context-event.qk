@@ -1,0 +1,9 @@
+<lang-ts>
+    interface Meta {
+        slots: {
+            main: (context: { foo: string; active: boolean }) => void
+        }
+    }
+</lang-ts>
+
+<slot name="main" @c></slot>

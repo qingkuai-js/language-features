@@ -1,9 +1,11 @@
 import {
     attachUpdateContent,
     attachGetLanguageId,
+    attachGetProjectKind,
     attachDocumentManager,
-    attachGetComponentInfos,
-    attachResolveFilePath
+    attachResolveFilePath,
+    attachGetAttributeCompletions,
+    attachGetDeclaredSlotLocation
 } from "./files"
 import { attachHoverTip } from "./hover"
 import { attachWaitCommand } from "./command"
@@ -33,13 +35,15 @@ export function attachLanguageServerIPCHandlers() {
         attachPrepareRename,
         attachGetCompletion,
         attachUpdateContent,
+        attachGetProjectKind,
         attachFindDefinitions,
         attachDocumentManager,
         attachResolveFilePath,
         attachGetSignatureHelp,
         attachGetNavigationTree,
         attachRefreshDiagnostic,
-        attachGetComponentInfos,
-        attachFindImplementation
+        attachFindImplementation,
+        attachGetAttributeCompletions,
+        attachGetDeclaredSlotLocation
     ])
 }

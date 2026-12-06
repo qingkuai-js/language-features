@@ -1,0 +1,10 @@
+<lang-ts>
+    interface Meta {
+        slots: {
+            main: (context: { declared: string }) => void
+        }
+    }
+    let actual = "a"
+</lang-ts>
+
+<slot name="main" !actual={actual}></slot>

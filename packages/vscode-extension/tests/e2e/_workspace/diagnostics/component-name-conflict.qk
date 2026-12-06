@@ -1,0 +1,5 @@
+<lang-js>
+    const ComponentNameConflict = 1
+</lang-js>
+
+<div>{ComponentNameConflict}</div>

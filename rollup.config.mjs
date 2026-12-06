@@ -236,7 +236,8 @@ function chunkNameOfDependency(id) {
             "/minimatch/",
             "/@babel/",
             "/lines-and-columns/"
-        ]
+        ],
+        ["commonjs-helpers", "commonjsHelpers"]
     ]
     for (const [name, ...patterns] of groups) {
         if (patterns.some(pattern => normalized.includes(pattern))) {

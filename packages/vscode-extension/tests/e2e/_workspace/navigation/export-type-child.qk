@@ -1,0 +1,7 @@
+<lang-ts>
+    interface TypeOnly {
+        id: number
+    }
+    export { TypeOnly }
+</lang-ts>
+<p>type only export</p>

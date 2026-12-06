@@ -1,0 +1,7 @@
+<lang-js>
+    import SlotAttrsChild from "./slot-attrs-child.qk"
+</lang-js>
+
+<SlotAttrsChild>
+    <div #slot={slotCtx from "main"}>{slotCtx.title} {slotCtx.count} {slotCtx.active} {slotCtx.kind}</div>
+</SlotAttrsChild>
