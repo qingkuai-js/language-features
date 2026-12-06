@@ -1,3 +1,44 @@
+# 2026-12-06
+
+> packages version: vscode-extension@1.0.42, language-service@1.0.25, mcp-server@1.0.14
+
+features:
+
+1. supported slot contracts declared in the component `Meta`: slot context types, `name` and `DeclareSlot` / `DeclareSlots` contracts participate in completion, hover and navigation ([25b10e4](https://github.com/qingkuai-js/language-features/commit/25b10e4))
+2. supported slot navigation across components: `<slot>` and `#slot` navigate in both directions, the whole `name` attribute is covered, and slot names resolve to their declared contract ([4e00d7c](https://github.com/qingkuai-js/language-features/commit/4e00d7c), [cea09ef](https://github.com/qingkuai-js/language-features/commit/cea09ef), [53edac6](https://github.com/qingkuai-js/language-features/commit/53edac6), [a88515c](https://github.com/qingkuai-js/language-features/commit/a88515c))
+3. showed a readonly binding hint when hovering a context identifier, using the context identifier positions added in qingkuai 1.0.105 ([2083a1e](https://github.com/qingkuai-js/language-features/commit/2083a1e))
+4. improved component tag completions and navigation ([e19e0f7](https://github.com/qingkuai-js/language-features/commit/e19e0f7))
+5. inserted the matching `<lang-js>` / `<lang-ts>` script block for auto imports ([d81241d](https://github.com/qingkuai-js/language-features/commit/d81241d))
+6. rejected type exports from component instances ([815c1db](https://github.com/qingkuai-js/language-features/commit/815c1db))
+
+fixes:
+
+1. kept tsserver usable when the qingkuai script kind changes ([1ca50bf](https://github.com/qingkuai-js/language-features/commit/1ca50bf))
+2. closed embedded TS blocks correctly after a type alias without a semicolon ([988d254](https://github.com/qingkuai-js/language-features/commit/988d254))
+3. skipped code lenses on the component `Meta` contract ([2576e1e](https://github.com/qingkuai-js/language-features/commit/2576e1e))
+4. showed slot context properties when hovering slot outlet attributes ([1ff144f](https://github.com/qingkuai-js/language-features/commit/1ff144f))
+5. avoided crashing on slots without a context parameter ([7b2a701](https://github.com/qingkuai-js/language-features/commit/7b2a701))
+6. kept component export definitions navigable ([a60bf92](https://github.com/qingkuai-js/language-features/commit/a60bf92))
+7. aligned references with TypeScript ([763391c](https://github.com/qingkuai-js/language-features/commit/763391c))
+8. kept the insertion index anchored within a single flush ([8772cb0](https://github.com/qingkuai-js/language-features/commit/8772cb0))
+9. re-exported `Setter` from the adapters entry ([00e2bfc](https://github.com/qingkuai-js/language-features/commit/00e2bfc))
+
+docs:
+
+1. synchronized the bundled MCP docs with qingkuai 1.0.105: `DeclareSlot` / `DeclareSlots`, read-only context identifiers and error codes 1076/1077 are searchable from the bundled corpus ([b0d0f26](https://github.com/qingkuai-js/language-features/commit/b0d0f26))
+
+tests:
+
+1. covered `DeclareSlots` slot contracts ([d94d6b2](https://github.com/qingkuai-js/language-features/commit/d94d6b2))
+2. made the export navigation e2e assertions path-separator agnostic on Windows ([478e188](https://github.com/qingkuai-js/language-features/commit/478e188))
+
+others:
+
+1. converted hover ranges in the adapter, removed the unused testing environment flag and dropped the unused component info lookup from definitions ([e29597f](https://github.com/qingkuai-js/language-features/commit/e29597f), [d5bf234](https://github.com/qingkuai-js/language-features/commit/d5bf234), [179ca82](https://github.com/qingkuai-js/language-features/commit/179ca82))
+2. raised the qingkuai peer requirement to `>=1.0.105` for context identifier positions and upgraded the workspace dependency to 1.0.105 ([4e00d7c](https://github.com/qingkuai-js/language-features/commit/4e00d7c), [fa48bff](https://github.com/qingkuai-js/language-features/commit/fa48bff))
+3. required release tags to point at `main` ([6b0cd8f](https://github.com/qingkuai-js/language-features/commit/6b0cd8f))
+4. pinned `mcp-publisher` to v1.8.7 for the registry OIDC audience ([74763a1](https://github.com/qingkuai-js/language-features/commit/74763a1))
+
 # 2026-11-01
 
 > packages version: vscode-extension@1.0.41, language-service@1.0.24, mcp-server@1.0.13
