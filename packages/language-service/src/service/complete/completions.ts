@@ -596,6 +596,7 @@ async function doCustomTagComplete(
 
         // 为内置元素添加emmet支持
         builtInTags.forEach(({ name, description }) => {
+            const colonIndex = name.indexOf(":")
             const quote = config!.prettierConfig?.singleQuote ? "'" : '"'
             const attr = parentIsComponent ? ` name=${quote}$1${quote}` : " #$1"
             ret.push({
@@ -612,7 +613,8 @@ async function doCustomTagComplete(
                 },
                 label: name,
                 insertTextFormat: InsertTextFormat.Snippet,
-                command: parentIsComponent ? undefined : RETRIGGER_SUGGEST_COMMAND
+                command: parentIsComponent ? undefined : RETRIGGER_SUGGEST_COMMAND,
+                filterText: colonIndex === -1 ? name : `${name} ${name.slice(colonIndex + 1)}`
             })
         })
 
