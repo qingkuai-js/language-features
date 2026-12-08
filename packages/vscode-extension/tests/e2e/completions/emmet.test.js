@@ -52,20 +52,20 @@ describe("completions/emmet", function () {
         )
     })
 
-    it("emmet available in tag text content (single item)", async function () {
+    it("emmet available in tag text content", async function () {
         let doc = await openFixture("completions", "emmet-text-1.qk")
-        let items = await pollItems(doc, 8, list => list.length === 1 && isEmmet(list[0]))
-        nodeAssert.strictEqual(
-            items.length,
-            1,
-            `text content should have only 1 emmet item, got ${items.length}`
+        let items = await pollItems(doc, 8, list => list.some(isEmmet))
+        nodeAssert.ok(
+            items.some(isEmmet),
+            `text content should provide emmet items, got: ${JSON.stringify(items.map(labelOf))}`
         )
-        nodeAssert.ok(isEmmet(items[0]))
 
         doc = await openFixture("completions", "emmet-text-2.qk")
-        items = await pollItems(doc, doc.getText().indexOf("span") + 4, list => list.length === 1)
-        nodeAssert.strictEqual(items.length, 1)
-        nodeAssert.ok(isEmmet(items[0]))
+        items = await pollItems(doc, doc.getText().indexOf("span") + 4, list => list.some(isEmmet))
+        nodeAssert.ok(
+            items.some(isEmmet),
+            `text content should provide emmet items, got: ${JSON.stringify(items.map(labelOf))}`
+        )
     })
 
     it("inline text positions provide an emmet expansion group", async function () {
@@ -73,11 +73,11 @@ describe("completions/emmet", function () {
         const items = await pollItems(
             doc,
             doc.getText().indexOf("</i>a") + 5,
-            list => list.length >= 8 && list.every(isEmmet)
+            list => list.filter(isEmmet).length >= 8
         )
         nodeAssert.ok(
-            items.length >= 8 && items.every(isEmmet),
-            `inline text positions should provide ≥8 pure emmet items, got: ${JSON.stringify(items.map(labelOf))}`
+            items.filter(isEmmet).length >= 8,
+            `inline text positions should provide ≥8 emmet items, got: ${JSON.stringify(items.map(labelOf))}`
         )
     })
 

@@ -49,8 +49,8 @@ import {
     findTextContentPartAt
 } from "../../util/qingkuai"
 import {
-    emmetTagNameRE,
     nonWhitespaceRE,
+    emmetTagNameTokenRE,
     inEntityCharacterRE,
     completeEntityCharacterRE,
     CompletionImportTextEditRE
@@ -64,11 +64,11 @@ import { getAndProcessScriptBlockCompletions } from "./script"
 import { mdCodeBlockGen } from "../../../../../shared-util/docs"
 import { htmlEntities, htmlEntitiesKeys } from "../../data/entity"
 import { constants as qingkuaiConstants } from "qingkuai/compiler"
-import { doComplete as _doEmmetComplete } from "@vscode/emmet-helper"
 import { isIndexesInvalid } from "../../../../../shared-util/qingkuai"
 import { CompletionItemKind, InsertTextFormat } from "vscode-languageserver-types"
 import { createStyleSheetAndDocument, findStyleSheetNodeAt } from "../../util/css"
 import { KEY_RELATED_EVENT_MODIFIERS, RETRIGGER_SUGGEST_COMMAND } from "../../constants"
+import { doComplete as _doEmmetComplete, extractAbbreviation } from "@vscode/emmet-helper"
 import { isEmptyString, isNull, isString, isUndefined } from "../../../../../shared-util/assert"
 
 export async function doComplete(
@@ -544,19 +544,13 @@ async function doCustomTagComplete(
     const ret: CompletionItem[] = []
     const source = cr.document.getText()
     const parentIsComponent = !!node.parent?.componentTag
-    const emmetTagNameIndex = source.slice(0, offset).search(emmetTagNameRE)
-
-    if (emmetTagNameIndex !== -1) {
-        const startWithLT = source[emmetTagNameIndex] === "<"
-        const startWithSpace = /\s/.test(source[emmetTagNameIndex])
-        const range = cr.getVscodeRange(
-            emmetTagNameIndex + Number(startWithSpace || startWithLT),
-            offset
-        )
+    const abbreviationInfo = extractAbbreviation(cr.document, cr.document.positionAt(offset))
+    if (abbreviationInfo && emmetTagNameTokenRE.test(abbreviationInfo.abbreviation)) {
+        const { abbreviation, abbreviationRange: range } = abbreviationInfo
+        const startWithLT = source[cr.document.offsetAt(range.start) - 1] === "<"
         const useKebab =
-            source.slice(emmetTagNameIndex, offset).includes("-") ||
+            abbreviation.includes("-") ||
             config.prettierConfig?.componentTagFormatPreference === "kebab"
-
         if (isNull(node.parent)) {
             embeddedLangTags.forEach(({ name, description }) => {
                 if (cr.scriptDescriptor.existing && /[jt]s$/.test(name)) {
