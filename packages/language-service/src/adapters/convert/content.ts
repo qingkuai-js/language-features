@@ -581,11 +581,6 @@ export function confirmTypesForCompileResult(
         insertion.flush()
         if (metaTypeParametersText) {
             insertion.setEditIndex(componentFuncNode.initializer!.getStart())
-            insertion.push(metaTypeParametersText)
-            insertion.flush()
-        }
-        if (metaTypeParametersText) {
-            insertion.setEditIndex(componentFuncNode.initializer!.getStart())
             insertion.push(`<${metaTypeParametersText}>`)
             insertion.flush()
         }

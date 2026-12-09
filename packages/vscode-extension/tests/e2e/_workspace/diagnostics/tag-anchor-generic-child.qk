@@ -1,0 +1,10 @@
+<lang-ts>
+    interface Meta<T extends string> {
+        props: {
+            value: T
+            list: T[]
+        }
+    }
+</lang-ts>
+
+<div>{props.value}</div>

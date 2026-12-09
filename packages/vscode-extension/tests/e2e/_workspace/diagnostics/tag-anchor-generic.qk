@@ -1,0 +1,5 @@
+<lang-ts>
+    import TagAnchorGenericChild from "./tag-anchor-generic-child.qk"
+</lang-ts>
+
+<TagAnchorGenericChild<string> !value={"a"}></TagAnchorGenericChild>
