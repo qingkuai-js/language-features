@@ -115,6 +115,45 @@ export function getDeclaredFileName(node: TS.Node, typeChecker: TS.TypeChecker) 
     return aliasSymbol?.declarations?.[0].getSourceFile().fileName ?? ""
 }
 
+// 通过组件类型找到组件函数声明所在的组件文件
+export function getComponentDeclaredFileName(
+    expression: TS.Expression,
+    typeChecker: TS.TypeChecker
+) {
+    const type = typeChecker.getTypeAtLocation(expression)
+    if (
+        !type ||
+        !(type.flags & ts.TypeFlags.Object) ||
+        !((type as TS.ObjectType).objectFlags & ts.ObjectFlags.Reference)
+    ) {
+        return
+    }
+
+    const renderType = typeChecker.getTypeArguments(type as TS.TypeReference)[0]
+    return renderType?.getCallSignatures()[0]?.declaration?.getSourceFile().fileName
+}
+
+// 判断对象字面量是否是 confirmComponent 返回的函数收到的选项对象
+export function isConfirmComponentArgument(objectLiteral: TS.ObjectLiteralExpression) {
+    const call = objectLiteral.parent
+    if (!ts.isCallExpression(call) || call.arguments[0] !== objectLiteral) {
+        return false
+    }
+
+    const callee = call.expression
+    if (!ts.isCallExpression(callee)) {
+        return false
+    }
+
+    const access = callee.expression
+    return (
+        ts.isPropertyAccessExpression(access) &&
+        ts.isIdentifier(access.expression) &&
+        access.name.text === "confirmComponent" &&
+        access.expression.text === qingkuaiConstants.LSC.UTIL
+    )
+}
+
 // 遍历所有后代节点
 export function walkTsNode(node: TS.Node | undefined, callback: (node: TS.Node) => void) {
     if (!isUndefined(node)) {

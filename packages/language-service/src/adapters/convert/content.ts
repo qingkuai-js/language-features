@@ -4,6 +4,7 @@ import type {
     MetaType,
     ExtractedSlotName,
     ExtractedSlotOutlet,
+    ComponentMemberRange,
     ExtractedSlotContext,
     ExtractedSlotDeclaration
 } from "../../types/adapter"
@@ -28,14 +29,26 @@ import {
     MetaOrMemberNonObjectJs,
     ComponentNameNotDerivable
 } from "../../messages/warn"
+import {
+    walkTsNode,
+    isInTopScope,
+    isRestParameter,
+    isComponentFuncReturns,
+    isConfirmComponentArgument,
+    getComponentDeclaredFileName
+} from "../ts-ast"
+import {
+    LSU_AND_DOT,
+    META_TYPE_ID,
+    META_MEMBER_IDS,
+    TAG_ATTRIBUTE_MEMBER_IDS
+} from "../../constants"
 import { setState, ts as stateTs } from "../state"
 import { FileInsertion, FileReplacement } from "../file"
 import { stringify } from "../../../../../shared-util/sundry"
 import { getComponentNameFromFilePath } from "../../util/qingkuai"
 import { isNumber, isUndefined } from "../../../../../shared-util/assert"
-import { META_TYPE_ID, META_MEMBER_IDS, LSU_AND_DOT } from "../../constants"
 import { constants as qingkuaiConstants, util as qingkuaiUtil } from "qingkuai/compiler"
-import { isInTopScope, walkTsNode, isRestParameter, isComponentFuncReturns } from "../ts-ast"
 
 export function confirmTypesForCompileResultWithAdapter(
     adapter: TypescriptAdapter,
@@ -106,6 +119,7 @@ export function confirmTypesForCompileResult(
     const slotNames: ExtractedSlotName[] = []
     const typeExportRanges: Pair<number>[] = []
     const slotOutletCalls: ExtractedSlotOutlet[] = []
+    const componentMemberRanges: ComponentMemberRange[] = []
     const slotContextGroups: ExtractedSlotContext[][][] = []
     const declaredSlots = new Map<string, ExtractedSlotDeclaration>()
     const [LSC, LSU] = [qingkuaiConstants.LSC, qingkuaiConstants.LSC.UTIL]
@@ -141,6 +155,10 @@ export function confirmTypesForCompileResult(
             isInTopScope(node)
         ) {
             componentFuncNode = node
+        }
+
+        if (ts.isObjectLiteralExpression(node) && isConfirmComponentArgument(node)) {
+            componentMemberRanges.push(...collectComponentMemberRanges(ts, typeChecker, node))
         }
 
         if (!fileInfo.isTS) {
@@ -534,7 +552,11 @@ export function confirmTypesForCompileResult(
             return emptyObjectStr
         }
         if (inArg) {
-            return `Meta${metaGenericText ? `<${metaGenericText}>` : ""}["${member}"]`
+            const memberType = `Meta${metaGenericText ? `<${metaGenericText}>` : ""}["${member}"]`
+            if (member === "props" || member === "refs") {
+                fileInfo.metaMemberTypeTexts[member] = memberType
+            }
+            return memberType
         }
 
         const inner = `typeof ${metaInstanceId}["${member}"]`
@@ -634,6 +656,17 @@ export function confirmTypesForCompileResult(
         insertion.push("} meta.slots\n */\n")
     }
     insertion.flush()
+
+    // 更新组件成员区间的范围为编辑后的索引
+    fileInfo.componentMemberRanges = componentMemberRanges.map(item => {
+        return {
+            ...item,
+            range: [
+                insertion.getEditedIndex(item.range[0]),
+                insertion.getEditedIndex(item.range[1])
+            ]
+        }
+    })
     updateSourceFile()
 
     const sourceFileSymbol = typeChecker.getSymbolAtLocation(sourceFile)!
@@ -650,6 +683,56 @@ export function confirmTypesForCompileResult(
         )
         fileInfo.defaultExportTypeStr = typeStr.replaceAll(LSU_AND_DOT, "")
     }
+}
+
+// 记录组件实参对象中 props / refs 及其直接属性的区间，供诊断时直接定位成员和属性
+function collectComponentMemberRanges(
+    ts: typeof TS,
+    checker: TS.TypeChecker,
+    argumentObject: TS.ObjectLiteralExpression
+): ComponentMemberRange[] {
+    const outerCall = argumentObject.parent
+    const result: ComponentMemberRange[] = []
+    if (!ts.isCallExpression(outerCall) || !ts.isCallExpression(outerCall.expression)) {
+        return result
+    }
+
+    const componentExpression = outerCall.expression.arguments[0]
+    const componentFilePath = componentExpression
+        ? getComponentDeclaredFileName(componentExpression, checker)
+        : undefined
+    for (const property of argumentObject.properties) {
+        if (
+            !ts.isPropertyAssignment(property) ||
+            !(ts.isIdentifier(property.name) || ts.isStringLiteral(property.name)) ||
+            !TAG_ATTRIBUTE_MEMBER_IDS.has(property.name.text) ||
+            !ts.isObjectLiteralExpression(property.initializer)
+        ) {
+            continue
+        }
+
+        const member = property.name.text
+        result.push({
+            member,
+            componentFilePath,
+            range: [property.getStart(), property.getEnd()]
+        })
+
+        for (const attribute of property.initializer.properties) {
+            if (
+                ts.isPropertyAssignment(attribute) &&
+                (ts.isIdentifier(attribute.name) || ts.isStringLiteral(attribute.name))
+            ) {
+                result.push({
+                    member,
+                    componentFilePath,
+                    attribute: attribute.name.text,
+                    range: [attribute.getStart(), attribute.getEnd()]
+                })
+            }
+        }
+    }
+    return result
 }
 
 function renameComponentExport(

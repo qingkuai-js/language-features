@@ -1,0 +1,11 @@
+<lang-ts>
+    import TagAnchorChild from "./tag-anchor-child.qk"
+
+    let boundText = ""
+</lang-ts>
+
+<!-- 属性值类型错误：应带 Meta["props"].label: 前缀 -->
+<TagAnchorChild !label={123} &bound={boundText}></TagAnchorChild>
+
+<!-- 多余属性：应带 Meta["props"].nope: 前缀（和值错误分开放，避免 TS 只报值错误） -->
+<TagAnchorChild !label={"x"} &bound={boundText} !nope={1}></TagAnchorChild>

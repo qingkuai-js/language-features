@@ -19,6 +19,13 @@ export interface MetaType {
     end: number
 }
 
+export interface ComponentMemberRange {
+    range: Pair<number>
+    member: string
+    attribute?: string
+    componentFilePath?: string
+}
+
 export interface ExtractedSlotContext {
     property: {
         name: string

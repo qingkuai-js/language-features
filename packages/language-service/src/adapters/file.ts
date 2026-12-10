@@ -4,7 +4,7 @@ import type { TypescriptAdapter } from "./adapter"
 import type { Getter, Setter } from "../../../../types/util"
 import type { ASTPositionWithFlag } from "qingkuai/compiler"
 import type { Pair, TsNormalizedPath } from "../../../../types/common"
-import type { LSDiagnostic, FileInsertionItem } from "../types/adapter"
+import type { LSDiagnostic, FileInsertionItem, ComponentMemberRange } from "../types/adapter"
 import type { UpdateContentParams, UpdateContentResult } from "../../../../types/communication"
 
 import {
@@ -28,6 +28,8 @@ export class QingkuaiFileInfo {
     public componentNameApplied = false
     public lsDiagnostics: LSDiagnostic[] = []
     public erasedExportNames = new Set<string>()
+    public metaMemberTypeTexts: Record<string, string> = {}
+    public componentMemberRanges: ComponentMemberRange[] = []
     public declaredSlotRanges = new Map<string, Pair<number>>()
     public slotOutletRanges = new Map<string, Pair<number>[]>()
 

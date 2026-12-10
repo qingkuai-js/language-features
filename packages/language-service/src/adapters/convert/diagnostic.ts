@@ -1,26 +1,27 @@
 import type TS from "typescript"
 
-import type { QingkuaiFileInfo } from "../file"
-import type { TypescriptAdapter } from "../adapter"
-import type { Pair } from "../../../../../types/common"
-import type { Getter } from "../../../../../types/util"
-import type { LSDiagnostic } from "../../types/adapter"
-
 import type {
     GetDiagnosticResultItem,
     TSDiagnosticRelatedInformation
 } from "../../../../../types/communication"
+import type { QingkuaiFileInfo } from "../file"
+import type { TypescriptAdapter } from "../adapter"
+import type { Pair } from "../../../../../types/common"
+import type { Getter } from "../../../../../types/util"
 import type { Range } from "vscode-languageserver-types"
 import type { TsGetDiagsMethod } from "../../types/service"
+import type { ComponentMemberRange, LSDiagnostic } from "../../types/adapter"
 
 import {
     isNumber,
     isString,
     debugAssert,
-    isQingkuaiFileName,
-    isNodeEnvironment
+    isNodeEnvironment,
+    isQingkuaiFileName
 } from "../../../../../shared-util/assert"
+import { jsValidIdentifierRE } from "../../regular"
 import { QingkuaiNotFound } from "../../messages/error"
+import { stringify } from "../../../../../shared-util/sundry"
 import { getNodeAtPositionWithin, isInTopScope } from "../ts-ast"
 import { constants as qingkuaiConstants } from "qingkuai/compiler"
 import { isIndexesInvalid } from "../../../../../shared-util/qingkuai"
@@ -141,6 +142,7 @@ export function correctDiagnosticLoc(
     const program = getProgram()
     const result: LSDiagnostic[] = []
     const isNodeEnv = isNodeEnvironment()
+    const generatedSourceFile = getSourceFile()
     const compilerOptions = program.getCompilerOptions()
     if (isNodeEnv && (fileInfo.isTS || compilerOptions.checkJs)) {
         if (
@@ -154,7 +156,7 @@ export function correctDiagnosticLoc(
                 source: "qk",
                 isSourceLoc: true,
                 messageText: message,
-                file: getSourceFile(),
+                file: generatedSourceFile,
                 category: ts.DiagnosticCategory.Error
             })
         }
@@ -167,6 +169,8 @@ export function correctDiagnosticLoc(
         const relatedInformations: TS.DiagnosticRelatedInformation[] = []
         const sourceStart = item.isSourceLoc ? start : fileInfo.getSourceIndex(start)
         const sourceEnd = item.isSourceLoc ? end : fileInfo.getSourceIndex(end)
+        enrichComponentDiagnostic(fileInfo, item, getFileInfo)
+
         if (
             isIndexesInvalid(sourceStart, sourceEnd) ||
             shouldDiagnosticBeIgnored(item, fileInfo, [sourceStart, sourceEnd])
@@ -208,15 +212,51 @@ export function correctDiagnosticLoc(
     return result
 }
 
-function formatTsDiatnosticMsg(mt: string | TS.DiagnosticMessageChain, indentLevel = 0): string {
-    const indentStr = "  ".repeat(indentLevel)
-    if (isString(mt)) {
-        return indentStr + mt
+// 给组件成员块里的诊断补充成员路径前缀
+function enrichComponentDiagnostic(
+    fileInfo: QingkuaiFileInfo,
+    diagnostic: LSDiagnostic,
+    getFileInfo: (fileName: string) => QingkuaiFileInfo
+) {
+    if (diagnostic.isSourceLoc || !isNumber(diagnostic.start)) {
+        return
     }
-    const nextMsg = mt.next?.reduce((p, c) => {
-        return p + "\n" + indentStr + formatTsDiatnosticMsg(c, indentLevel + 1)
-    }, "")
-    return indentStr + mt.messageText + (nextMsg ?? "")
+
+    let memberRange: ComponentMemberRange | undefined
+    for (const item of fileInfo.componentMemberRanges) {
+        if (item.range[0] > diagnostic.start) {
+            break
+        }
+        if (diagnostic.start < item.range[1]) {
+            memberRange = item
+        }
+    }
+    if (!memberRange) {
+        return
+    }
+
+    const { member, attribute, componentFilePath } = memberRange
+    if (!componentFilePath || !isQingkuaiFileName(componentFilePath)) {
+        return
+    }
+
+    const targetFileInfo = getFileInfo(componentFilePath)
+    const memberTypeText = targetFileInfo?.metaMemberTypeTexts?.[member]
+    if (!memberTypeText) {
+        return
+    }
+
+    const path = attribute
+        ? jsValidIdentifierRE.test(attribute)
+            ? `${memberTypeText}.${attribute}`
+            : `${memberTypeText}[${stringify(attribute)}]`
+        : memberTypeText
+    const messageText = diagnostic.messageText
+    if (isString(messageText)) {
+        diagnostic.messageText = `${path}: ${messageText}`
+    } else if (messageText && isString(messageText.messageText)) {
+        messageText.messageText = `${path}: ${messageText.messageText}`
+    }
 }
 
 function shouldDiagnosticBeIgnored(
@@ -232,4 +272,15 @@ function shouldDiagnosticBeIgnored(
             break
         }
     }
+}
+
+function formatTsDiatnosticMsg(mt: string | TS.DiagnosticMessageChain, indentLevel = 0): string {
+    const indentStr = "  ".repeat(indentLevel)
+    if (isString(mt)) {
+        return indentStr + mt
+    }
+    const nextMsg = mt.next?.reduce((p, c) => {
+        return p + "\n" + indentStr + formatTsDiatnosticMsg(c, indentLevel + 1)
+    }, "")
+    return indentStr + mt.messageText + (nextMsg ?? "")
 }

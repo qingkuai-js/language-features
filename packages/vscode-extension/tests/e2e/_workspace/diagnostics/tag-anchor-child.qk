@@ -1,0 +1,12 @@
+<lang-ts>
+    interface Meta {
+        props: {
+            label: string
+        }
+        refs: {
+            bound: string
+        }
+    }
+</lang-ts>
+
+<span>{props.label} {refs.bound}</span>

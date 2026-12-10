@@ -1,0 +1,5 @@
+<lang-ts>
+    import TagAnchorChild from "./tag-anchor-child.qk"
+</lang-ts>
+
+<TagAnchorChild />
