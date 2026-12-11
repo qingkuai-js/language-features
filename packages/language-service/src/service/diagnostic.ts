@@ -5,12 +5,8 @@ import type { Diagnostic, DiagnosticRelatedInformation } from "vscode-languagese
 
 import { URI } from "vscode-uri"
 import { stringifyRange } from "../util/sundry"
-import { PositionFlag } from "qingkuai/compiler"
-import { badComponentAttrMessageRE } from "../regular"
-import { isNull } from "../../../../shared-util/assert"
 import { KeyframeWillNotBeScoped } from "../messages/warn"
 import { createStyleSheetAndDocument, walkStyleSheet } from "../util/css"
-import { GetDiagnosticResultItem } from "../../../../types/communication"
 import { DiagnosticSeverity, DiagnosticTag } from "vscode-languageserver-types"
 
 export async function getDiagnostic(
@@ -83,9 +79,6 @@ export async function getDiagnostic(
                 }
             })
         }
-        if (cr.config?.extensionConfig?.typescriptDiagnosticsExplain) {
-            attachQingkuaiExplain(cr, item, cr.document.offsetAt(item.range.start))
-        }
         extendDiagnostic({
             ...item,
             tags,
@@ -112,29 +105,6 @@ function transTsDiagnosticSeverity(n: number) {
             return DiagnosticSeverity.Hint
         default:
             return DiagnosticSeverity.Information
-    }
-}
-
-// 为typescript诊断信息添加qingkuai相关解释
-function attachQingkuaiExplain(
-    cr: CompileResult,
-    diagnostic: GetDiagnosticResultItem,
-    sourceIndex: number
-) {
-    const addMessage = (msg: string) => {
-        diagnostic.message += `\n(Qingkuai explain): ${msg}`
-    }
-    switch (diagnostic.code) {
-        // 待办：此方法判断不准确
-        case 2353: {
-            if (cr.isPositionFlagSetAtIndex(PositionFlag.IsAttributeStart, sourceIndex)) {
-                const m = badComponentAttrMessageRE.exec(diagnostic.message)
-                if (!isNull(m)) {
-                    addMessage(`The attribute name is not a property of component's ${m[1]} type.`)
-                }
-            }
-            break
-        }
     }
 }
 

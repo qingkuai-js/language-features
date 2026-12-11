@@ -146,7 +146,6 @@ export function getExtensionConfig(uri: vscode.Uri): ExtensionConfiguration {
         inlayHintReactiveStatus: config.get("inlayHintReactiveStatus"),
         componentTagFormatPreference: config.get("componentTagFormatPreference"),
         insertSpaceAroundInterpolation: config.get("insertSpaceAroundInterpolation"),
-        typescriptDiagnosticsExplain: config.get("typescriptDiagnosticsExplain"),
         componentAttributeFormatPreference: config.get("componentAttributeFormatPreference")
     } as any
 }

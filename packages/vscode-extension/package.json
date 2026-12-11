@@ -160,12 +160,6 @@
         "configuration": {
             "title": "QingKuai",
             "properties": {
-                "qingkuai.typescriptDiagnosticsExplain": {
-                    "type": "boolean",
-                    "default": true,
-                    "description": "Add explanations to ambiguous TypeScript diagnostics in QingKuai files.",
-                    "markdownDescription": "Controls whether **ambiguous TypeScript diagnostic messages** in `.qk` files include additional explanations to help you understand the issue."
-                },
                 "qingkuai.insertSpaceAroundInterpolation": {
                     "type": "boolean",
                     "default": false,
