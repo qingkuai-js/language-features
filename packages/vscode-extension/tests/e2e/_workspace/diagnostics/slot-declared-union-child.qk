@@ -1,0 +1,19 @@
+<lang-ts>
+    interface Meta {
+        slots: {
+            main: (
+                context: { mode: "edit"; value: string } | { mode: "view"; label: string }
+            ) => void
+        }
+    }
+    let editing = true
+    let text = "hello"
+    let title = "title"
+</lang-ts>
+
+<div #if={editing}>
+    <slot name="main" mode="edit" !value={text}></slot>
+</div>
+<div #else>
+    <slot name="main" mode="view" !label={title}></slot>
+</div>

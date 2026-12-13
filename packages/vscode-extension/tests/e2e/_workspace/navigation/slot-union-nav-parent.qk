@@ -1,0 +1,7 @@
+<lang-js>
+    import SlotUnionNavChild from "./slot-union-nav-child.qk"
+</lang-js>
+
+<SlotUnionNavChild>
+    <div #slot={ctx from "main"}>{ctx.value}</div>
+</SlotUnionNavChild>

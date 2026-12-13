@@ -1,0 +1,11 @@
+<lang-ts>
+    import SlotUnionChild from "./slot-union-child.qk"
+</lang-ts>
+
+<SlotUnionChild>
+    <div #slot={{ mode, value, label } from "main"}>
+        {mode}
+        {value?.trim()}
+        {label?.trim()}
+    </div>
+</SlotUnionChild>

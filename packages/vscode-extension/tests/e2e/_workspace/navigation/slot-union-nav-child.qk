@@ -1,0 +1,11 @@
+<lang-js>
+    let editing = true
+    let text = "hello"
+    let title = "title"
+</lang-js>
+<div #if={editing}>
+    <slot name="main" mode="edit" !value={text}></slot>
+</div>
+<div #else>
+    <slot name="main" mode="view" !label={title}></slot>
+</div>

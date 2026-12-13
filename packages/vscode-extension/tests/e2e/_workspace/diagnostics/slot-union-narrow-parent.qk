@@ -1,0 +1,9 @@
+<lang-ts>
+    import SlotUnionChild from "./slot-union-child.qk"
+</lang-ts>
+
+<SlotUnionChild>
+    <div #slot={ctx from "main"}>
+        {ctx.mode === "edit" ? ctx.value.trim() : ctx.label.trim()}
+    </div>
+</SlotUnionChild>

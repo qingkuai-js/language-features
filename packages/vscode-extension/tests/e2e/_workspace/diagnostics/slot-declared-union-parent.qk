@@ -1,0 +1,11 @@
+<lang-ts>
+    import SlotDeclaredUnionChild from "./slot-declared-union-child.qk"
+</lang-ts>
+
+<SlotDeclaredUnionChild>
+    <div #slot={{ mode, value, label } from "main"}>
+        {mode}
+        {value?.trim()}
+        {label?.trim()}
+    </div>
+</SlotDeclaredUnionChild>

@@ -628,7 +628,9 @@ export function confirmTypesForCompileResult(
     }
 
     if (manualSlotsType) {
-        insertion.push(`NonNullable<Meta${metaGenericText ? `<${metaGenericText}>` : ""}["slots"]>`)
+        insertion.push(
+            `${LSU}.NormalizeSlots<NonNullable<Meta${metaGenericText && `<${metaGenericText}>`}["slots"]>>`
+        )
     } else if (slotNames.length) {
         insertion.push("{ ")
         for (let i = 0; i < slotNames.length; i++) {
@@ -636,13 +638,21 @@ export function confirmTypesForCompileResult(
             insertion.push("?")
 
             const groups = slotContextGroups[i]?.length ? slotContextGroups[i] : [[]]
+            const normalize = shouldNormalizeSlotContext(groups)
+            insertion.push(": (context: ")
+            if (normalize) {
+                insertion.push(`${LSU}.NormalizeSlotContext<`)
+            }
             for (let g = 0; g < groups.length; g++) {
-                insertion.push(g === 0 ? ": (context: { " : " | { ")
+                insertion.push(g === 0 ? "{ " : " | { ")
                 for (const { property, valueType } of groups[g]) {
                     insertion.push(qingkuaiUtil.toPropertyKey(property.name), property.sourceRange)
                     insertion.push(`: ${valueType}; `)
                 }
                 insertion.push("}")
+            }
+            if (normalize) {
+                insertion.push(">")
             }
             insertion.push(") => void;")
         }
@@ -900,4 +910,21 @@ function getObjectType(ts: typeof TS, type: TS.Type): TS.Type | undefined {
         })
     }
     return undefined
+}
+
+// 同名插槽多个出口的上下文键集不一致时，联合类型无法直接解构，需要补键归一化
+function shouldNormalizeSlotContext(groups: ExtractedSlotContext[][]) {
+    if (groups.length < 2) {
+        return false
+    }
+
+    const getSlotContextKeys = (group: ExtractedSlotContext[]) => {
+        return new Set(group.map(item => item.property.name))
+    }
+
+    const firstKeys = getSlotContextKeys(groups[0])
+    return groups.some(group => {
+        const keys = getSlotContextKeys(group)
+        return keys.size !== firstKeys.size || [...keys].some(key => !firstKeys.has(key))
+    })
 }

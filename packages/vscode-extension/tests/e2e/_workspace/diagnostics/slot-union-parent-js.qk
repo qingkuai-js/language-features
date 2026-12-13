@@ -1,0 +1,7 @@
+<lang-js>
+    import SlotUnionChildJs from "./slot-union-child-js.qk"
+</lang-js>
+
+<SlotUnionChildJs>
+    <div #slot={{ mode, value, label } from "main"}>{mode}{value}{label}</div>
+</SlotUnionChildJs>
