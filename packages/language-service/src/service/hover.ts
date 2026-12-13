@@ -254,5 +254,5 @@ function convertScriptHover(cr: CompileResult, tsHoverTip: HoverTipResult): Hove
 }
 
 function prefixReadonlyBinding(content: string) {
-    return content.replace(markdownCodeBlockStartRE, match => `${match}(readonly binding) `)
+    return content.replace(markdownCodeBlockStartRE, "$1(readonly binding) ")
 }

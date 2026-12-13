@@ -246,4 +246,32 @@ describe("hover/tips", function () {
         assertRange(ret.range, pos.line, pos.character, pos.line, pos.character + "label".length)
         nodeAssert.match(ret.value, /\(readonly binding\) const label/)
     })
+
+    it("slot context parameter hover does not repeat the parameter kind", async function () {
+        await openFixture("hover", "slot-context.qk")
+
+        const doc = await openFixture("hover", "slot-parent.qk")
+        const offset = doc.getText().indexOf("slotCtx from") + 3
+        const pos = doc.positionAt(offset)
+        const ret = await hoverAt(doc, pos.line, pos.character, h =>
+            /\(readonly binding\)/.test(valueOf(h))
+        )
+
+        nodeAssert.match(ret.value, /\(readonly binding\) slotCtx:/)
+        nodeAssert.ok(
+            !/\(parameter\)/.test(ret.value),
+            `hover should not repeat the parameter kind, got: ${ret.value}`
+        )
+    })
+
+    it("context binding declaration hover keeps a single prefix", async function () {
+        const doc = await openFixture("hover", "context-binding.qk")
+        const offset = doc.getText().indexOf("label } of rows") + 1
+        const pos = doc.positionAt(offset)
+        const ret = await hoverAt(doc, pos.line, pos.character, h =>
+            /\(readonly binding\)/.test(valueOf(h))
+        )
+
+        nodeAssert.match(ret.value, /\(readonly binding\) const label/)
+    })
 })

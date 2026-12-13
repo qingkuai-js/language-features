@@ -1,0 +1,7 @@
+<lang-ts>
+    import SlotContext from "./slot-context.qk"
+</lang-ts>
+
+<SlotContext>
+    <div #slot={slotCtx from "main"}>{slotCtx.title}</div>
+</SlotContext>
