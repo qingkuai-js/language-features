@@ -1,3 +1,24 @@
+# 2026-12-14
+
+> packages version: vscode-extension@1.0.43, language-service@1.0.26, mcp-server@1.0.15
+
+features:
+
+1. prefixed component member paths in component diagnostics ([63d054d](https://github.com/qingkuai-js/language-features/commit/63d054d))
+2. normalized union slot contexts for parent content ([4810da4](https://github.com/qingkuai-js/language-features/commit/4810da4))
+3. aligned simulated tag completions with emmet ([efe89eb](https://github.com/qingkuai-js/language-features/commit/efe89eb))
+4. supported short built-in tag abbreviations in completions ([f9878b4](https://github.com/qingkuai-js/language-features/commit/f9878b4))
+
+fixes:
+
+1. removed duplicate type parameter insertion in generic component checks ([f1da891](https://github.com/qingkuai-js/language-features/commit/f1da891))
+2. dropped the duplicated `(parameter)` kind in readonly binding hover ([93e25ce](https://github.com/qingkuai-js/language-features/commit/93e25ce))
+
+others:
+
+1. removed the `qingkuai.typescriptDiagnosticsExplain` setting ([4148b8f](https://github.com/qingkuai-js/language-features/commit/4148b8f))
+2. raised the qingkuai peer requirement to `>=1.0.106` and upgraded the workspace dependency to 1.0.106 ([1a1944a](https://github.com/qingkuai-js/language-features/commit/1a1944a))
+
 # 2026-12-06
 
 > packages version: vscode-extension@1.0.42, language-service@1.0.25, mcp-server@1.0.14
