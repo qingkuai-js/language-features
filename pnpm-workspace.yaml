@@ -3,7 +3,7 @@ packages:
 
 catalog:
   "@modelcontextprotocol/sdk": ^1.32.2
-  qingkuai: ^1.0.105
+  qingkuai: ^1.0.106
   prettier: ^3.5.3
   typescript: ^6.0.2
   vitest: ^4.1.12

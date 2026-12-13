@@ -25,8 +25,8 @@ catalogs:
       specifier: ^1.0.43
       version: 1.0.46
     qingkuai:
-      specifier: ^1.0.105
-      version: 1.0.105
+      specifier: ^1.0.106
+      version: 1.0.106
     tsx:
       specifier: ^4.21.0
       version: 4.23.13
@@ -96,7 +96,7 @@ importers:
         version: 11.4.0
       qingkuai:
         specifier: 'catalog:'
-        version: 1.0.105
+        version: 1.0.106
       rimraf:
         specifier: ^6.1.4
         version: 6.1.4
@@ -172,7 +172,7 @@ importers:
         version: 22.20.1
       qingkuai:
         specifier: 'catalog:'
-        version: 1.0.105
+        version: 1.0.106
       vscode-languageserver:
         specifier: 'catalog:'
         version: 9.0.1
@@ -184,10 +184,10 @@ importers:
         version: 3.9.6
       prettier-plugin-qingkuai:
         specifier: 'catalog:'
-        version: 1.0.46(prettier@3.9.6)(qingkuai@1.0.105)
+        version: 1.0.46(prettier@3.9.6)(qingkuai@1.0.106)
       qingkuai:
         specifier: 'catalog:'
-        version: 1.0.105
+        version: 1.0.106
     devDependencies:
       '@modelcontextprotocol/inspector':
         specifier: ^2.18.0
@@ -203,7 +203,7 @@ importers:
     dependencies:
       qingkuai:
         specifier: 'catalog:'
-        version: 1.0.105
+        version: 1.0.106
     devDependencies:
       qingkuai-language-service:
         specifier: workspace:*
@@ -216,10 +216,10 @@ importers:
         version: 3.9.6
       prettier-plugin-qingkuai:
         specifier: 'catalog:'
-        version: 1.0.46(prettier@3.9.6)(qingkuai@1.0.105)
+        version: 1.0.46(prettier@3.9.6)(qingkuai@1.0.106)
       qingkuai:
         specifier: 'catalog:'
-        version: 1.0.105
+        version: 1.0.106
       qingkuai-mcp-server:
         specifier: workspace:*
         version: link:../mcp-server
@@ -2252,8 +2252,8 @@ packages:
     resolution: {integrity: sha512-5nnx0yGyVUcY6t9RnWcARWtwT9F1D8O9rt08htPvnd49W1IgZtmLkhu9WfMzQj1cFxjHIO6connUNVW5k7AVyQ==}
     engines: {node: '>= 0.10'}
 
-  qingkuai@1.0.105:
-    resolution: {integrity: sha512-qbnjIv/0GQBNUNUnxAmbi0pg0i3nk6houUDorWfGcF6JWKcEIUUuvcc1I7t+JuH3axbi5ubaU9UgPotaZzA5TQ==}
+  qingkuai@1.0.106:
+    resolution: {integrity: sha512-PyiK7MjzTmXfsKHpLIu7WOJJsZXv0IMG4NpzrrYAHp8YmvOXfcnAoMiNK+bjbQk8ZnHjXEWUqTwp2XTxs6GBIA==}
 
   qs@6.17.1:
     resolution: {integrity: sha512-jd3COkaKVgGUW+ZHyEHCG9bH7RoaaiWuMgzsIBjUMVjLAaWGWpoUAVwljVvBHxRu/2qEHnadLGZrkutYUBPQJA==}
@@ -4640,12 +4640,12 @@ snapshots:
 
   powershell-utils@0.2.1: {}
 
-  prettier-plugin-qingkuai@1.0.46(prettier@3.9.6)(qingkuai@1.0.105):
+  prettier-plugin-qingkuai@1.0.46(prettier@3.9.6)(qingkuai@1.0.106):
     dependencies:
       '@babel/code-frame': 7.29.7
       lines-and-columns: 2.0.4
       prettier: 3.9.6
-      qingkuai: 1.0.105
+      qingkuai: 1.0.106
 
   prettier@3.9.6: {}
 
@@ -4664,7 +4664,7 @@ snapshots:
       forwarded: 0.2.0
       ipaddr.js: 1.9.1
 
-  qingkuai@1.0.105:
+  qingkuai@1.0.106:
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
       entities: 8.0.0
